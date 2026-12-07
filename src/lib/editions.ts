@@ -46,10 +46,10 @@ export const EDITIONS: Edition[] = [
     event: {
       day: 'Jueves 10 de diciembre',
       votingOpensAt: null,
-      headline: { date: '10.12', time: '17:30', spoken: '10 de diciembre, 17:30 horas' },
+      headline: { date: '10.12', time: '19:00', spoken: '10 de diciembre, 19:00 horas' },
       votingSoon: ['Próximamente', '10 de diciembre'],
       montaje: '3:00 PM',
-      inauguracion: '5:30 PM',
+      inauguracion: '7:00 PM',
       votingOpens: '6:30 PM',
       votingCloses: '8:30 PM',
       place: PLACE,
