@@ -51,7 +51,7 @@ export const EDITIONS: Edition[] = [
       montaje: '4:30 PM',
       inauguracion: '7:00 PM',
       votingOpens: '8:00 PM',
-      votingCloses: '10:00 PM',
+      votingCloses: '9:00 PM',
       place: PLACE,
       awardsPlace: 'Aula Crítica',
     },
