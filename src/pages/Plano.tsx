@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { signIn, useSession } from '../lib/auth'
 import { CURRENT } from '../lib/editions'
 import {
@@ -209,80 +210,104 @@ export default function Plano() {
           </svg>
         </div>
 
-        <div aria-live="polite" className="bg-white px-4 py-3 mt-4 max-w-4xl min-h-[52px] flex flex-wrap items-center gap-x-6 gap-y-1">
-          {focused ? (
-            <>
-              <span className="code text-[13px]">{focused.career} {focused.n}</span>
-              {focusedProject ? (
-                <>
-                  <span className="font-bold text-base">{focusedProject.projectName}</span>
-                  <span className="text-sm text-udem-black/70">{focusedProject.teamName}</span>
-                  {careers.includes(focused.career) && (
-                    <button type="button" disabled={busy} onClick={() => save([[focusedProject, null]])} className={`${LINK} ml-auto hover:text-red-700 focus-visible:text-red-700`}>
-                      Quitar de este lugar
-                    </button>
-                  )}
-                </>
-              ) : (
-                <span className="text-base text-udem-black/65">Libre</span>
-              )}
-            </>
-          ) : (
-            <span className="text-base text-udem-black/65">{loading ? 'Cargando…' : 'Toca un lugar para ver qué proyecto va ahí.'}</span>
-          )}
-        </div>
+        <p aria-live="polite" className="code text-[13px] text-udem-black/70 mt-4 min-h-5">
+          {loading ? 'Cargando…' : focused && !focusedProject ? `${focused.career} ${focused.n} · libre` : 'Toca un lugar para ver su proyecto.'}
+        </p>
 
-        <section className="grid md:grid-cols-12 gap-x-8 gap-y-4 mt-14 md:mt-20">
-          <div className="md:col-span-3">
-            <h2 className={LABEL}>Acomodar proyectos</h2>
-            {editing && (
-              <p className="code text-[13px] text-udem-black/50 mt-1 tabular-nums">
-                {unplaced.length} sin lugar
-              </p>
-            )}
-          </div>
-          <div className="md:col-span-9">
-            {session.loading && !PREVIEW ? null : !session.user && !PREVIEW ? (
-              <>
-                <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
-                  Cada dirección de programa acomoda sus proyectos en los lugares de su carrera.
-                </p>
-                <button type="button" onClick={() => signIn().catch(() => {})} className={`${LINK} mt-3 font-bold hover:bg-udem-yellow focus-visible:bg-udem-yellow`}>
-                  → Entrar como dirección de programa
-                </button>
-              </>
-            ) : !editing ? (
+        {focused && focusedProject && (
+          <ProjectSheet
+            slot={focused}
+            project={focusedProject}
+            onClose={() => setFocus(null)}
+            onRemove={careers.includes(focused.career) && !busy ? () => { setFocus(null); save([[focusedProject, null]]) } : undefined}
+          />
+        )}
+
+        {editing ? (
+          <section className="grid md:grid-cols-12 gap-x-8 gap-y-4 mt-14 md:mt-20">
+            <div className="md:col-span-3">
+              <h2 className={LABEL}>Acomodar {editing}</h2>
+              <p className="code text-[13px] text-udem-black/50 mt-1 tabular-nums">{unplaced.length} sin lugar</p>
+            </div>
+            <div className="md:col-span-9">
               <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
-                Solo las direcciones de programa acomodan proyectos. La cuenta {session.user?.email} no tiene una carrera asignada.
+                {picked
+                  ? `Ahora toca un lugar de ${NAME[editing]} para «${picked.projectName}».`
+                  : unplaced.length
+                    ? 'Elige un proyecto y después toca su lugar.'
+                    : `Todos los proyectos de ${NAME[editing]} tienen lugar.`}
               </p>
-            ) : (
-              <>
-                <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
-                  {picked
-                    ? `Ahora toca en el plano un lugar de ${NAME[editing]} para «${picked.projectName}».`
-                    : unplaced.length
-                      ? 'Elige un proyecto y después toca su lugar en el plano.'
-                      : `Todos los proyectos de ${NAME[editing]} tienen lugar.`}
-                </p>
-                <ul className="max-w-4xl space-y-1 mt-5">
-                  {unplaced.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button" disabled={busy} aria-pressed={p.id === pick}
-                        onClick={() => setPick(p.id === pick ? null : p.id)}
-                        className={`w-full text-left flex flex-wrap items-baseline gap-x-6 gap-y-1 px-4 py-3 outline-none focus-visible:bg-udem-yellow hover:bg-udem-yellow ${p.id === pick ? 'bg-udem-yellow' : 'bg-white'}`}
-                      >
-                        <span className="font-bold text-base">{p.projectName}</span>
-                        <span className="text-sm text-udem-black/70">{p.teamName}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        </section>
+              <ul className="max-w-4xl space-y-1 mt-5">
+                {unplaced.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button" disabled={busy} aria-pressed={p.id === pick}
+                      onClick={() => setPick(p.id === pick ? null : p.id)}
+                      className={`w-full text-left flex flex-wrap items-baseline gap-x-6 gap-y-1 px-4 py-3 outline-none focus-visible:bg-udem-yellow hover:bg-udem-yellow ${p.id === pick ? 'bg-udem-yellow' : 'bg-white'}`}
+                    >
+                      <span className="font-bold text-base">{p.projectName}</span>
+                      <span className="text-sm text-udem-black/70">{p.teamName}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : (
+          !session.loading && !session.user && (
+            <p className="mt-14">
+              <button type="button" onClick={() => signIn().catch(() => {})} className={`${LINK} text-udem-black/60 hover:text-black focus-visible:text-black`}>
+                Direcciones de programa: entrar
+              </button>
+            </p>
+          )
+        )}
       </div>
     </Layout>
+  )
+}
+
+function ProjectSheet({ slot, project, onClose, onRemove }: { slot: Slot; project: Project; onClose: () => void; onRemove?: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+
+  // Va en <body>: la animación de entrada de la página desplaza lo `fixed`.
+  return createPortal(
+    <div className="fixed inset-0 z-40 bg-board/80 flex items-end sm:items-center justify-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog" aria-modal="true" aria-label={project.projectName}
+        onClick={(e) => e.stopPropagation()}
+        className="bg-paper w-full sm:max-w-3xl max-h-[92dvh] overflow-y-auto grid sm:grid-cols-2"
+      >
+        {project.coverUrl ? (
+          <img src={project.coverUrl} alt="" className="w-full h-56 sm:h-full object-cover bg-udem-black/10" />
+        ) : (
+          <div className="h-56 sm:h-full bg-udem-black/10" />
+        )}
+        <div className="p-5 md:p-7 flex flex-col">
+          <p className="code text-[13px] flex items-center gap-3">
+            <span className="bg-udem-black text-udem-yellow px-2 py-1">{slot.career} {slot.n}</span>
+            <span className="text-udem-black/60">{NAME[slot.career]}</span>
+          </p>
+          <h2 className="text-2xl md:text-[28px] font-black leading-[1.05] mt-5">{project.projectName}</h2>
+          <p className="text-[15px] text-udem-black/70 mt-3">{project.teamName}</p>
+          {project.description && <p className="text-[15px] leading-[1.6] text-udem-black/85 mt-4">{project.description}</p>}
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mt-auto pt-8">
+            <button autoFocus type="button" onClick={onClose} className="code text-[13px] bg-udem-black text-white px-5 py-3.5 hover:bg-udem-yellow hover:text-black focus-visible:bg-udem-yellow focus-visible:text-black outline-none">
+              Cerrar
+            </button>
+            {onRemove && (
+              <button type="button" onClick={onRemove} className={`${LINK} hover:text-red-700 focus-visible:text-red-700`}>
+                Quitar de este lugar
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body,
   )
 }
