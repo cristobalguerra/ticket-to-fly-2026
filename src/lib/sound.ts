@@ -1,190 +1,183 @@
-// Sonidos de la ceremonia, sintetizados con Web Audio: no hay archivos que
-// cargar ni que puedan fallar en la red del auditorio. El contexto de audio
-// solo puede arrancar tras un gesto del usuario, así que se crea en el primer
-// clic o tecla.
+// Música de la ceremonia. Un solo tema suena durante todo el acto y lo que
+// cambia es cómo se oye: apagado y lejano mientras gira la rueda, abriéndose
+// cuando frena, y completo al revelar al ganador. El premio de la Escuela
+// entra con el tramo final de la canción.
+//
+// El audio solo puede arrancar tras un gesto del usuario, así que el contexto
+// se crea en el primer clic o tecla.
 
-let ctx: AudioContext | null = null
-let master: GainNode | null = null
+const FILES = {
+  tema: `${import.meta.env.BASE_URL}audio/tema.mp3`,
+  final: `${import.meta.env.BASE_URL}audio/final.mp3`,
+}
+
+const LEVEL = { bed: 0.32, build: 0.8, reveal: 1 }
+const MUFFLED_HZ = 650
+const OPEN_HZ = 19000
+
+type Rig = {
+  ctx: AudioContext
+  master: GainNode
+  filter: BiquadFilterNode
+  themeGain: GainNode
+  send: GainNode
+  finalGain: GainNode
+}
+
+let rig: Rig | null = null
 let muted = false
+const buffers: { tema?: AudioBuffer; final?: AudioBuffer } = {}
+let themeSrc: AudioBufferSourceNode | null = null
+let finalSrc: AudioBufferSourceNode | null = null
+// Lo último que se pidió; se aplica al terminar de cargar si aún no había audio.
+let wanted: (() => void) | null = null
 
-function audio(): { ctx: AudioContext; out: GainNode } | null {
-  if (muted) return null
-  try {
-    if (!ctx) {
-      ctx = new AudioContext()
-      // Un compresor al final evita que la suma de capas sature las bocinas.
-      const comp = ctx.createDynamicsCompressor()
-      master = ctx.createGain()
-      master.gain.value = 0.9
-      master.connect(comp).connect(ctx.destination)
+function impulse(ctx: AudioContext, seconds: number): AudioBuffer {
+  const length = Math.ceil(ctx.sampleRate * seconds)
+  const buffer = ctx.createBuffer(2, length, ctx.sampleRate)
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buffer.getChannelData(ch)
+    for (let i = 0; i < length; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 3)
     }
-    if (ctx.state === 'suspended') void ctx.resume()
-    return { ctx, out: master! }
+  }
+  return buffer
+}
+
+function setup(): Rig | null {
+  if (rig) {
+    if (rig.ctx.state === 'suspended') void rig.ctx.resume()
+    return rig
+  }
+  try {
+    const ctx = new AudioContext()
+    const master = ctx.createGain()
+    master.gain.value = muted ? 0 : 1
+    master.connect(ctx.destination)
+
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.Q.value = 0.9
+    filter.frequency.value = MUFFLED_HZ
+
+    const themeGain = ctx.createGain()
+    themeGain.gain.value = 0
+    filter.connect(themeGain).connect(master)
+
+    // Sala: da profundidad al tema mientras está lejos.
+    const room = ctx.createConvolver()
+    room.buffer = impulse(ctx, 2.8)
+    const send = ctx.createGain()
+    send.gain.value = 0
+    themeGain.connect(send).connect(room).connect(master)
+
+    const finalGain = ctx.createGain()
+    finalGain.gain.value = 0
+    finalGain.connect(master)
+
+    rig = { ctx, master, filter, themeGain, send, finalGain }
+    for (const key of ['tema', 'final'] as const) {
+      fetch(FILES[key])
+        .then((r) => r.arrayBuffer())
+        .then((data) => ctx.decodeAudioData(data))
+        .then((buffer) => { buffers[key] = buffer; wanted?.() })
+        .catch(() => { /* sin música: la ceremonia sigue en silencio */ })
+    }
+    return rig
   } catch {
     return null
   }
 }
 
+function glide(param: AudioParam, value: number, seconds: number, ctx: AudioContext, curve: 'linear' | 'exp' = 'linear') {
+  const t = ctx.currentTime
+  param.cancelScheduledValues(t)
+  param.setValueAtTime(Math.max(param.value, curve === 'exp' ? 0.0001 : 0), t)
+  if (curve === 'exp') param.exponentialRampToValueAtTime(Math.max(value, 0.0001), t + seconds)
+  else param.linearRampToValueAtTime(value, t + seconds)
+}
+
+function ensureTheme(r: Rig) {
+  if (themeSrc || !buffers.tema) return
+  themeSrc = r.ctx.createBufferSource()
+  themeSrc.buffer = buffers.tema
+  themeSrc.loop = true
+  themeSrc.connect(r.filter)
+  themeSrc.start()
+}
+
+function dropFinal(r: Rig, seconds: number) {
+  if (!finalSrc) return
+  const src = finalSrc
+  finalSrc = null
+  glide(r.finalGain.gain, 0, seconds, r.ctx)
+  window.setTimeout(() => { try { src.stop() } catch { /* ya terminó */ } }, seconds * 1000 + 100)
+}
+
 /** Llamar dentro de un clic o tecla para que el navegador permita el audio. */
 export function unlockSound() {
-  audio()
+  setup()
 }
 
 export function setMuted(value: boolean) {
   muted = value
-  if (ctx && master) master.gain.setTargetAtTime(value ? 0 : 0.9, ctx.currentTime, 0.02)
+  if (rig) glide(rig.master.gain, value ? 0 : 1, 0.25, rig.ctx)
 }
 
-function noise(ctx: AudioContext, seconds: number): AudioBufferSourceNode {
-  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate)
-  const data = buffer.getChannelData(0)
-  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
-  const src = ctx.createBufferSource()
-  src.buffer = buffer
-  return src
+/** Rueda girando: el tema de fondo, apagado y con sala. */
+export function musicBed() {
+  const r = setup()
+  if (!r) return
+  wanted = musicBed
+  ensureTheme(r)
+  dropFinal(r, 1.5)
+  glide(r.filter.frequency, MUFFLED_HZ, 1.6, r.ctx, 'exp')
+  glide(r.themeGain.gain, LEVEL.bed, 1.8, r.ctx)
+  glide(r.send.gain, 0.55, 1.8, r.ctx)
 }
 
-/** Clic seco de cada proyecto que pasa por el frente del tambor. */
-export function playTick() {
-  const a = audio()
-  if (!a) return
-  const { ctx, out } = a
-  const t = ctx.currentTime
-  const osc = ctx.createOscillator()
-  const gain = ctx.createGain()
-  osc.type = 'triangle'
-  osc.frequency.setValueAtTime(1500, t)
-  osc.frequency.exponentialRampToValueAtTime(520, t + 0.05)
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.exponentialRampToValueAtTime(0.28, t + 0.004)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.07)
-  osc.connect(gain).connect(out)
-  osc.start(t)
-  osc.stop(t + 0.09)
+/** La rueda frena: el tema se abre y sube durante `seconds`. */
+export function musicBuild(seconds: number) {
+  const r = setup()
+  if (!r) return
+  wanted = () => musicBuild(seconds)
+  ensureTheme(r)
+  glide(r.filter.frequency, 9000, seconds, r.ctx, 'exp')
+  glide(r.themeGain.gain, LEVEL.build, seconds, r.ctx)
+  glide(r.send.gain, 0.2, seconds, r.ctx)
 }
 
-/** Tensión que sube mientras el tambor frena. Devuelve cómo cortarla. */
-export function playRiser(seconds: number): () => void {
-  const a = audio()
-  if (!a) return () => {}
-  const { ctx, out } = a
-  const t = ctx.currentTime
-  const gain = ctx.createGain()
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.exponentialRampToValueAtTime(0.16, t + seconds * 0.85)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds)
-  gain.connect(out)
-
-  // Aire: ruido filtrado que se abre hacia los agudos.
-  const air = noise(ctx, seconds)
-  const band = ctx.createBiquadFilter()
-  band.type = 'bandpass'
-  band.Q.value = 1.4
-  band.frequency.setValueAtTime(220, t)
-  band.frequency.exponentialRampToValueAtTime(4200, t + seconds)
-  air.connect(band).connect(gain)
-  air.start(t)
-
-  // Tono: dos sierras desafinadas que suben una octava.
-  const tones = [55, 55.6].map((f) => {
-    const osc = ctx.createOscillator()
-    const low = ctx.createBiquadFilter()
-    osc.type = 'sawtooth'
-    osc.frequency.setValueAtTime(f, t)
-    osc.frequency.exponentialRampToValueAtTime(f * 2, t + seconds)
-    low.type = 'lowpass'
-    low.frequency.setValueAtTime(300, t)
-    low.frequency.exponentialRampToValueAtTime(1800, t + seconds)
-    osc.connect(low).connect(gain)
-    osc.start(t)
-    osc.stop(t + seconds + 0.1)
-    return osc
-  })
-
-  return () => {
-    const now = ctx.currentTime
-    gain.gain.cancelScheduledValues(now)
-    gain.gain.setTargetAtTime(0.0001, now, 0.03)
-    window.setTimeout(() => {
-      try { air.stop(); tones.forEach((o) => o.stop()) } catch { /* ya se detuvieron */ }
-    }, 200)
+/** Ganador en pantalla: el tema completo; en el premio de la Escuela, el final de la canción. */
+export function musicReveal(grand: boolean) {
+  const r = setup()
+  if (!r) return
+  wanted = () => musicReveal(grand)
+  ensureTheme(r)
+  glide(r.filter.frequency, OPEN_HZ, 0.12, r.ctx, 'exp')
+  glide(r.send.gain, 0.08, 0.4, r.ctx)
+  if (grand && buffers.final) {
+    if (!finalSrc) {
+      finalSrc = r.ctx.createBufferSource()
+      finalSrc.buffer = buffers.final
+      finalSrc.connect(r.finalGain)
+      finalSrc.start()
+    }
+    glide(r.finalGain.gain, LEVEL.reveal, 0.15, r.ctx)
+    glide(r.themeGain.gain, 0, 0.6, r.ctx)
+  } else {
+    glide(r.themeGain.gain, LEVEL.reveal, 0.12, r.ctx)
   }
 }
 
-/** Golpe de revelación: bombo grave, acorde abierto y un platillo de aire. */
-export function playReveal(grand: boolean) {
-  const a = audio()
-  if (!a) return
-  const { ctx, out } = a
-  const t = ctx.currentTime
-  const length = grand ? 5 : 3.2
-
-  // Bombo
-  const kick = ctx.createOscillator()
-  const kickGain = ctx.createGain()
-  kick.type = 'sine'
-  kick.frequency.setValueAtTime(150, t)
-  kick.frequency.exponentialRampToValueAtTime(38, t + 0.35)
-  kickGain.gain.setValueAtTime(0.9, t)
-  kickGain.gain.exponentialRampToValueAtTime(0.0001, t + 1.3)
-  kick.connect(kickGain).connect(out)
-  kick.start(t)
-  kick.stop(t + 1.4)
-
-  // Acorde: quintas y octavas (sin tercera, suena amplio y no dulce).
-  const root = grand ? 73.42 : 82.41 // Re / Mi
-  const ratios = grand ? [1, 1.5, 2, 3, 4, 6] : [1, 1.5, 2, 3, 4]
-  const chord = ctx.createGain()
-  const low = ctx.createBiquadFilter()
-  low.type = 'lowpass'
-  low.frequency.setValueAtTime(5200, t)
-  low.frequency.exponentialRampToValueAtTime(500, t + length)
-  chord.gain.setValueAtTime(0.0001, t)
-  chord.gain.exponentialRampToValueAtTime(0.2, t + 0.02)
-  chord.gain.exponentialRampToValueAtTime(0.0001, t + length)
-  low.connect(chord).connect(out)
-  ratios.forEach((r, i) => {
-    for (const detune of [-7, 7]) {
-      const osc = ctx.createOscillator()
-      const g = ctx.createGain()
-      osc.type = 'sawtooth'
-      osc.frequency.value = root * r
-      osc.detune.value = detune
-      g.gain.value = 1 / (1 + i * 0.6)
-      osc.connect(g).connect(low)
-      osc.start(t)
-      osc.stop(t + length + 0.1)
-    }
-  })
-
-  // Platillo
-  const crash = noise(ctx, 2.4)
-  const high = ctx.createBiquadFilter()
-  const crashGain = ctx.createGain()
-  high.type = 'highpass'
-  high.frequency.value = 5200
-  crashGain.gain.setValueAtTime(grand ? 0.3 : 0.2, t)
-  crashGain.gain.exponentialRampToValueAtTime(0.0001, t + 2.2)
-  crash.connect(high).connect(crashGain).connect(out)
-  crash.start(t)
-}
-
-/** Paso corto al entrar a cada premio. */
-export function playEnter() {
-  const a = audio()
-  if (!a) return
-  const { ctx, out } = a
-  const t = ctx.currentTime
-  const src = noise(ctx, 0.6)
-  const band = ctx.createBiquadFilter()
-  const gain = ctx.createGain()
-  band.type = 'bandpass'
-  band.Q.value = 0.8
-  band.frequency.setValueAtTime(300, t)
-  band.frequency.exponentialRampToValueAtTime(2400, t + 0.45)
-  gain.gain.setValueAtTime(0.0001, t)
-  gain.gain.exponentialRampToValueAtTime(0.14, t + 0.2)
-  gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.55)
-  src.connect(band).connect(gain).connect(out)
-  src.start(t)
+/** Al salir de la ceremonia. */
+export function musicStop() {
+  wanted = null
+  if (!rig) return
+  const r = rig
+  dropFinal(r, 1)
+  glide(r.themeGain.gain, 0, 1, r.ctx)
+  glide(r.send.gain, 0, 1, r.ctx)
+  const src = themeSrc
+  themeSrc = null
+  window.setTimeout(() => { try { src?.stop() } catch { /* ya terminó */ } }, 1100)
 }

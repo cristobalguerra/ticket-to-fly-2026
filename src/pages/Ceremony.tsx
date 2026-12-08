@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
 import { CAREERS, type Project } from '../types'
 import { getProjects } from '../lib/projects'
@@ -7,7 +7,7 @@ import { countedVotes, getVotes, tallyVotes } from '../lib/votes'
 import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
 import PrizeWheel, { LANDING_MS } from '../components/PrizeWheel'
-import { playEnter, playReveal, playRiser, playTick, setMuted, unlockSound } from '../lib/sound'
+import { musicBed, musicBuild, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
 
 // Modo ceremonia: una pantalla por premio, pensada para proyectarse.
 // Cada premio empieza con el tambor de proyectos girando; el siguiente clic
@@ -79,7 +79,6 @@ function Stage() {
   }, [])
 
   const [sound, setSound] = useState(true)
-  const stopRiser = useRef<() => void>(() => {})
 
   const toggleSound = useCallback(() => {
     setSound((on) => { setMuted(on); return !on })
@@ -104,10 +103,9 @@ function Stage() {
 
   const reveal = useCallback(() => {
     if (!winners || idx < 0) return
-    stopRiser.current()
     setPhase('reveal')
     const grand = winners[idx].general
-    window.setTimeout(() => playReveal(grand), WIPE_COVER_MS)
+    window.setTimeout(() => musicReveal(grand), WIPE_COVER_MS)
   }, [winners, idx])
 
   const advance = useCallback(() => {
@@ -117,21 +115,20 @@ function Stage() {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (idx >= 0 && phase === 'spin') {
       if (still) { reveal(); return }
-      stopRiser.current = playRiser(LANDING_MS / 1000)
+      musicBuild(LANDING_MS / 1000)
       setPhase('landing')
       return
     }
     if (idx >= 0 && phase === 'landing') { reveal(); return }
     if (idx + 1 >= winners.length) return
-    playEnter()
+    musicBed()
     setIdx(idx + 1)
     setPhase('spin')
   }, [winners, idx, phase, reveal])
 
   const back = useCallback(() => {
     if (idx < 0) return
-    stopRiser.current()
-    if (phase !== 'spin') { setPhase('spin'); return }
+    if (phase !== 'spin') { musicBed(); setPhase('spin'); return }
     setIdx(idx - 1)
     setPhase(idx - 1 >= 0 ? 'reveal' : 'spin')
   }, [idx, phase])
@@ -146,7 +143,7 @@ function Stage() {
     return () => window.removeEventListener('keydown', onKey)
   }, [advance, back, toggleSound])
 
-  useEffect(() => () => stopRiser.current(), [])
+  useEffect(() => () => musicStop(), [])
 
   const current = idx >= 0 && winners ? winners[idx] : null
   // Compiten los proyectos de la carrera; por el premio general, todos.
@@ -221,7 +218,7 @@ function Stage() {
         </div>
       ) : phase !== 'reveal' ? (
         <div key={`wheel-${idx}`} className="ceremony-reveal flex-1 flex flex-col justify-end">
-          <PrizeWheel items={contenders} winnerId={current.project.id} landing={phase === 'landing'} onLanded={reveal} onTick={playTick} />
+          <PrizeWheel items={contenders} winnerId={current.project.id} landing={phase === 'landing'} onLanded={reveal} />
           <p className="code text-[15px] md:text-xl mt-8">
             <span className={current.general ? 'bg-udem-yellow text-black px-2 py-1' : 'text-udem-yellow'}>
               {current.label}
