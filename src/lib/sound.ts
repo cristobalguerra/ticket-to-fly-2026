@@ -132,6 +132,16 @@ export function setMuted(value: boolean) {
   if (rig) glide(rig.master.gain, value ? 0 : 1, 0.25, rig.ctx)
 }
 
+/** Bienvenida: el tema abierto y a volumen medio mientras la gente se sienta. */
+export function musicLobby() {
+  const r = setup()
+  if (!r) return
+  playFrom(r, EXCERPTS[0], 3)
+  glide(r.filter.frequency, OPEN_HZ, 2, r.ctx, 'exp')
+  glide(r.themeGain.gain, 0.55, 3, r.ctx)
+  glide(r.send.gain, 0.15, 2, r.ctx)
+}
+
 /** Rueda girando: el extracto del premio `index`, de fondo, apagado y con sala. */
 export function musicBed(index: number) {
   const r = setup()

@@ -221,11 +221,15 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .flight-path[data-style="yellow"] { mix-blend-mode: normal; }
 
+/* Bienvenida de la Ceremonia: el avión más grande que en el inicio, para
+   que se lea desde el fondo de la sala. */
+.flight-path.ceremony-plane-hero { width: 1.9em; }
+
 /* En la revelación de la Ceremonia el avión planea sobre el nombre ganador. */
 .flight-path.ceremony-plane {
-  left: 68%;
-  top: 38%;
-  width: 1.45em;
+  left: 74%;
+  top: 16%;
+  width: 2.3em;
   animation: flightGlide 8s ease-in-out infinite, planeIn 500ms linear 1300ms both;
 }
 @keyframes planeIn {

@@ -8,7 +8,7 @@ import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
 import FlyingPlane from '../components/FlyingPlane'
 import PrizeWheel, { LANDING_MS } from '../components/PrizeWheel'
-import { musicBed, musicBuild, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
+import { musicBed, musicBuild, musicLobby, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
 
 // Modo ceremonia: una pantalla por premio, pensada para proyectarse.
 // Cada premio empieza con el tambor de proyectos girando; el siguiente clic
@@ -221,12 +221,26 @@ function Stage() {
             Ticket <br className="md:hidden" />
             <span className="flight-anchor">
               to
-              <FlyingPlane />
+              <FlyingPlane className="ceremony-plane-hero" />
             </span>{' '}
             Fly
           </h1>
-          <p className="code text-[13px] md:text-[15px] text-white/70 mt-8">
-            {total} {total === 1 ? 'premio' : 'premios'} · Clic o → para comenzar
+          <p className="cond mt-6 -ml-[0.015em]" style={{ fontSize: 'clamp(2.5rem, 7vw, 7rem)' }}>
+            Bienvenidos
+          </p>
+          <p className="code text-[15px] md:text-xl mt-4">
+            <span className="text-udem-yellow">Premiación</span>
+            <span className="text-white/70 ml-4">Proyectos de Evaluación Final · {CURRENT.label}</span>
+          </p>
+          <p className="code text-[13px] md:text-[15px] text-white/50 mt-6">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); musicLobby() }}
+              className="uppercase hover:text-white focus-visible:text-white hover:underline outline-none mr-6"
+            >
+              → Música de entrada
+            </button>
+            Clic o → para comenzar
           </p>
         </div>
       ) : phase !== 'reveal' ? (
