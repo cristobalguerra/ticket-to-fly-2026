@@ -3,7 +3,11 @@ import { Link } from 'react-router-dom'
 import { CAREERS, type Project, type Vote } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
-import { getVotes, resetAllVotes, deleteVotes, tallyVotes } from '../lib/votes'
+import { countedVotes, getVotes, resetAllVotes, deleteVotes, tallyVotes } from '../lib/votes'
+import {
+  addDirector, approveFaculty, getDirectors, getFaculty, normalizeEmail, parseEmails, removeDirector, revokeFaculty, type Faculty,
+} from '../lib/faculty'
+import { useSession } from '../lib/auth'
 import { onVotingStatusChange, setVotingOpen } from '../lib/settings'
 import Layout from '../components/Layout'
 import AuthGate from '../components/AuthGate'
@@ -27,15 +31,21 @@ const LOAD_ERROR = 'No se pudieron cargar los votos. Comprueba que tu cuenta sea
 // Proyectos y votos se piden por separado: si los votos fallan, los
 // proyectos se muestran igual.
 async function fetchAll() {
-  const [p, v] = await Promise.allSettled([getProjects(), getVotes()])
-  if (p.status === 'rejected') console.error(p.reason)
-  if (v.status === 'rejected') console.error(v.reason)
+  const [p, v, f, d] = await Promise.allSettled([getProjects(), getVotes(), getFaculty(), getDirectors()])
+  for (const r of [p, v, f, d]) if (r.status === 'rejected') console.error(r.reason)
   return {
     projects: p.status === 'fulfilled' ? p.value : [],
     votes: v.status === 'fulfilled' ? v.value : [],
+    faculty: f.status === 'fulfilled' ? f.value : new Map<string, Faculty>(),
+    directors: d.status === 'fulfilled' ? d.value : [],
     failed: p.status === 'rejected' || v.status === 'rejected',
+    facultyFailed: f.status === 'rejected' || d.status === 'rejected',
   }
 }
+
+const FACULTY_ERROR =
+  'No se pudo leer la lista de docentes confirmados, así que ningún voto aparece como contado. Publica las reglas nuevas de Firestore y recarga.'
+
 
 interface Voter {
   key: string
@@ -49,6 +59,10 @@ interface Voter {
 function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([])
   const [votes, setVotes] = useState<Vote[]>([])
+  const [faculty, setFaculty] = useState<Map<string, Faculty>>(new Map())
+  const [directors, setDirectors] = useState<string[]>([])
+  const [newDirector, setNewDirector] = useState('')
+  const me = useSession().user?.email ?? ''
   const [votingOpen, setVotingOpenState] = useState<boolean | null>(null)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
@@ -59,7 +73,9 @@ function Dashboard() {
     const data = await fetchAll()
     setProjects(data.projects)
     setVotes(data.votes)
-    setError(data.failed ? LOAD_ERROR : '')
+    setFaculty(data.faculty)
+    setDirectors(data.directors)
+    setError(data.failed ? LOAD_ERROR : data.facultyFailed ? FACULTY_ERROR : '')
     setLoading(false)
     setRefreshing(false)
   }, [])
@@ -70,7 +86,9 @@ function Dashboard() {
       if (!alive) return
       setProjects(data.projects)
       setVotes(data.votes)
-      setError(data.failed ? LOAD_ERROR : '')
+      setFaculty(data.faculty)
+      setDirectors(data.directors)
+      setError(data.failed ? LOAD_ERROR : data.facultyFailed ? FACULTY_ERROR : '')
       setLoading(false)
     })
     const unsub = onVotingStatusChange(setVotingOpenState)
@@ -97,8 +115,37 @@ function Dashboard() {
     await loadData()
   }
 
+  async function handleApprove(voter: Voter) {
+    await approveFaculty([{ email: voter.email, name: voter.name }], me)
+    await loadData()
+  }
+
+  async function handleRevoke(voter: Voter) {
+    if (!confirm(`¿Quitar la confirmación de ${voter.name}? Sus votos dejarán de contar.`)) return
+    await revokeFaculty(voter.email)
+    await loadData()
+  }
+
+  async function handleAddDirector(e: React.FormEvent) {
+    e.preventDefault()
+    const { valid } = parseEmails(newDirector)
+    if (valid.length === 0) { setError('Escribe un correo @udem.edu válido.'); return }
+    for (const email of valid) await addDirector(email, me)
+    setNewDirector('')
+    await loadData()
+  }
+
+  async function handleRemoveDirector(email: string) {
+    if (!confirm(`¿Quitar a ${email} de las direcciones de programa?`)) return
+    await removeDirector(email)
+    await loadData()
+  }
+
+  // Los resultados solo cuentan votos de cuentas confirmadas como docentes.
+  const isApproved = (email: string) => faculty.has(normalizeEmail(email))
+  const counted = countedVotes(votes, faculty)
   const projectsMap = new Map(projects.map((p) => [p.id, { projectName: p.projectName, career: p.career }]))
-  const { careerTallies, generalTally, totalVoters } = tallyVotes(votes, projectsMap)
+  const { careerTallies, generalTally, totalVoters } = tallyVotes(counted, projectsMap)
 
   const votersMap = new Map<string, Voter>()
   for (const v of votes) {
@@ -107,7 +154,11 @@ function Dashboard() {
     entry.voteIds.push(v.id)
     votersMap.set(key, entry)
   }
-  const voters = [...votersMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'es'))
+  // Primero quienes esperan confirmación.
+  const voters = [...votersMap.values()].sort(
+    (a, b) => Number(isApproved(a.email)) - Number(isApproved(b.email)) || a.name.localeCompare(b.name, 'es'),
+  )
+  const pendingVoters = voters.filter((v) => !isApproved(v.email)).length
 
   const generalRows = Object.entries(generalTally)
     .sort((a, b) => b[1] - a[1])
@@ -123,8 +174,8 @@ function Dashboard() {
 
         <dl className="stagger-in grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-10 mt-10 md:mt-14" data-i="1">
           <Fact value={votingOpen === null ? '—' : votingOpen ? 'Abierta' : 'Cerrada'} label="Votación" accent={votingOpen === true} />
-          <Fact value={String(totalVoters)} label="Cuentas que votaron" />
-          <Fact value={String(votes.length)} label="Votos registrados" />
+          <Fact value={String(totalVoters)} label="Docentes que votaron" />
+          <Fact value={String(pendingVoters)} label="Por confirmar" accent={pendingVoters > 0} />
           <Fact value={String(projects.length)} label="Proyectos" />
         </dl>
 
@@ -132,6 +183,7 @@ function Dashboard() {
           <button type="button" onClick={toggleVoting} disabled={votingOpen === null} className={ACTION} style={ACTION_STYLE}>
             → {votingOpen ? 'Cerrar votación' : 'Abrir votación'}
           </button>
+          <Link to="/docentes" className={ACTION} style={ACTION_STYLE}>→ Docentes</Link>
           <Link to="/ceremony" className={ACTION} style={ACTION_STYLE}>→ Ceremonia</Link>
           <Link to="/upload" className={ACTION} style={ACTION_STYLE}>→ Editar proyectos</Link>
           <button type="button" onClick={loadData} disabled={refreshing} className={ACTION} style={ACTION_STYLE}>
@@ -172,10 +224,30 @@ function Dashboard() {
                     <li key={v.key} className="bg-white flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
                       <span className="font-bold text-base">{v.name}</span>
                       <span className="code text-[13px] text-udem-black/70 normal-case">{v.email}</span>
+                      <span className="code text-[13px] ml-auto">
+                        {isApproved(v.email) ? 'Cuenta' : <span className="bg-udem-yellow px-1.5 py-0.5">Por confirmar</span>}
+                      </span>
+                      {isApproved(v.email) ? (
+                        <button
+                          type="button"
+                          onClick={() => handleRevoke(v)}
+                          className="code text-[13px] underline underline-offset-4 hover:text-red-700 focus-visible:text-red-700 outline-none"
+                        >
+                          Quitar confirmación
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleApprove(v)}
+                          className="code text-[13px] font-bold underline underline-offset-4 hover:bg-udem-yellow focus-visible:bg-udem-yellow outline-none"
+                        >
+                          Es docente
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => handleAnnul(v)}
-                        className="code text-[13px] ml-auto underline underline-offset-4 hover:text-red-700 focus-visible:text-red-700 outline-none"
+                        className="code text-[13px] underline underline-offset-4 hover:text-red-700 focus-visible:text-red-700 outline-none"
                       >
                         Anular sus votos
                       </button>
@@ -183,6 +255,40 @@ function Dashboard() {
                   ))}
                 </ul>
               )}
+            </Row>
+
+            <Row label="Direcciones de programa" note={`${directors.length} ${directors.length === 1 ? 'cuenta' : 'cuentas'}`}>
+              <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
+                Estas cuentas pueden entrar a <Link to="/docentes" className="underline underline-offset-4">Docentes</Link> y
+                confirmar quién es docente. No ven los resultados ni por quién votó cada persona.
+              </p>
+              {directors.length > 0 && (
+                <ul className="max-w-4xl space-y-1 mt-5">
+                  {directors.map((email) => (
+                    <li key={email} className="bg-white flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
+                      <span className="code text-[13px] text-udem-black/70 normal-case">{email}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveDirector(email)}
+                        className="code text-[13px] ml-auto underline underline-offset-4 hover:text-red-700 focus-visible:text-red-700 outline-none"
+                      >
+                        Quitar
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form onSubmit={handleAddDirector} className="flex flex-wrap gap-2 mt-5">
+                <input
+                  type="email"
+                  value={newDirector}
+                  onChange={(e) => setNewDirector(e.target.value)}
+                  placeholder="direccion.programa@udem.edu"
+                  aria-label="Correo de la dirección de programa"
+                  className="code normal-case text-[13px] w-full max-w-sm p-3 bg-white border-2 border-udem-black/20 focus:border-udem-black outline-none"
+                />
+                <button type="submit" disabled={!newDirector.trim()} className={ACTION} style={ACTION_STYLE}>→ Agregar</button>
+              </form>
             </Row>
 
             <Row label="Borrar votos">

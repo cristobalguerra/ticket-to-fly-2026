@@ -6,6 +6,7 @@ import { SignInPanel } from '../components/AuthGate'
 import { hasAlreadyVoted, submitAllVotes } from '../lib/votes'
 import { isVotingOpen } from '../lib/settings'
 import { CURRENT } from '../lib/editions'
+import { isApprovedFaculty, recordVoter } from '../lib/faculty'
 import Layout from '../components/Layout'
 import ProjectCard from '../components/ProjectCard'
 import { Loader2, CheckCircle2, XCircle, ChevronRight, Send, Clock } from 'lucide-react'
@@ -18,6 +19,14 @@ const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 // Si no, depende solo del interruptor de Admin.
 const VOTING_OPENS_AT = CURRENT.event.votingOpensAt
 
+function PendingNote() {
+  return (
+    <p className="text-[15px] leading-[1.5] text-udem-black/85 mt-4 max-w-[40ch]">
+      Contará cuando la dirección de tu programa confirme que eres docente. No necesitas hacer nada más.
+    </p>
+  )
+}
+
 export default function Vote() {
   const [step, setStep] = useState<Step>('name')
   const session = useSession()
@@ -29,6 +38,8 @@ export default function Vote() {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [currentCareerIdx, setCurrentCareerIdx] = useState(0)
+  // null = todavía no se sabe si la cuenta está confirmada como docente.
+  const [approved, setApproved] = useState<boolean | null>(null)
 
   useEffect(() => {
     if (VOTING_OPENS_AT && Date.now() < VOTING_OPENS_AT.getTime()) {
@@ -45,7 +56,13 @@ export default function Vote() {
     setLoading(true)
     setError('')
     try {
-      if (await hasAlreadyVoted(session.user.uid)) { setStep('already'); return }
+      if (await hasAlreadyVoted(session.user.uid)) {
+        // Por si el registro de quién votó no llegó a guardarse la primera vez.
+        await recordVoter({ uid: session.user.uid, name: voterName, email: session.user.email ?? '' })
+        setApproved(await isApprovedFaculty(session.user.email ?? ''))
+        setStep('already')
+        return
+      }
       // Solo se vota en las carreras que tienen proyectos en esta edición.
       const all = await getProjects()
       const grouped: Record<string, Project[]> = {}
@@ -91,6 +108,7 @@ export default function Vote() {
         careerVotes,
         generalVote,
       )
+      setApproved(await isApprovedFaculty(session.user.email ?? ''))
       setStep('done')
     } catch (err) {
       const denied = (err as { code?: string }).code === 'permission-denied'
@@ -143,6 +161,7 @@ export default function Vote() {
           <p className="text-gray-500 mt-2">
             La cuenta <strong>{session.user?.email}</strong> ya tiene votos registrados.
           </p>
+          {approved === false && <PendingNote />}
         </div>
       </Layout>
     )
@@ -157,6 +176,7 @@ export default function Vote() {
           </div>
           <h2 className="text-2xl font-bold">¡Gracias, {voterName.split(' ')[0]}!</h2>
           <p className="text-gray-500 mt-2">Tu voto ha sido registrado.</p>
+          {approved === false && <PendingNote />}
         </div>
       </Layout>
     )

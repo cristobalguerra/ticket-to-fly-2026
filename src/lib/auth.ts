@@ -38,24 +38,36 @@ export async function checkAdmin(user: User): Promise<boolean> {
   }
 }
 
+/** Las direcciones de programa confirman docentes: colección `directors`, id = correo. */
+export async function checkDirector(user: User): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'directors', (user.email ?? '').toLowerCase()))
+    return snap.exists()
+  } catch {
+    return false
+  }
+}
+
 export interface Session {
   user: User | null
   admin: boolean
+  /** Puede confirmar docentes: dirección de programa o administración. */
+  director: boolean
   loading: boolean
 }
 
 export function useSession(): Session {
-  const [session, setSession] = useState<Session>({ user: null, admin: false, loading: true })
+  const [session, setSession] = useState<Session>({ user: null, admin: false, director: false, loading: true })
 
   useEffect(
     () =>
       onAuthStateChanged(auth, async (u) => {
         if (!isUdem(u)) {
-          setSession({ user: null, admin: false, loading: false })
+          setSession({ user: null, admin: false, director: false, loading: false })
           return
         }
-        const admin = await checkAdmin(u)
-        setSession({ user: u, admin, loading: false })
+        const [admin, director] = await Promise.all([checkAdmin(u), checkDirector(u)])
+        setSession({ user: u, admin, director: admin || director, loading: false })
       }),
     [],
   )

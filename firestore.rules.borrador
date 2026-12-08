@@ -17,6 +17,11 @@ service cloud.firestore {
       return signedIn()
         && exists(/databases/$(database)/documents/admins/$(request.auth.token.email.lower()));
     }
+    // Direcciones de programa: confirman qué cuentas son de docentes.
+    function isDirector() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/directors/$(request.auth.token.email.lower()));
+    }
     function votingOpen() {
       return get(/databases/$(database)/documents/settings/voting).data.votingOpen == true;
     }
@@ -60,6 +65,42 @@ service cloud.firestore {
         && request.resource.data.voterUid == request.auth.uid
         && request.resource.data.voterEmail.lower() == request.auth.token.email.lower();
       allow update: if false;
+    }
+
+    // Quién votó, sin el contenido del voto. Lo crea la propia cuenta y solo
+    // si ya tiene su voto general guardado. Lo listan administración y
+    // direcciones de programa para confirmar docentes.
+    match /voters/{voterId} {
+      allow list: if isAdmin() || isDirector();
+      allow get: if isAdmin() || isDirector()
+        || (signedIn() && voterId.matches('.*_' + request.auth.uid));
+      allow create, update: if signedIn()
+        && voterId == request.resource.data.edition + '_' + request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.email == myEmail()
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 200
+        && exists(/databases/$(database)/documents/votes/$(request.resource.data.edition + '_' + request.auth.uid + '_general'));
+      allow delete: if isAdmin();
+    }
+
+    // Docentes confirmados: id = correo en minúsculas. Solo los votos de
+    // estas cuentas entran al conteo. Confirman administración y direcciones;
+    // cada quien puede consultar si su propio correo ya está confirmado.
+    match /faculty/{email} {
+      allow list: if isAdmin() || isDirector();
+      allow get: if isAdmin() || isDirector() || (signedIn() && myEmail() == email);
+      allow create, update: if (isAdmin() || isDirector())
+        && email.matches('.*@udem[.]edu$')
+        && request.resource.data.email == email
+        && request.resource.data.approvedBy == myEmail();
+      allow delete: if isAdmin() || isDirector();
+    }
+
+    // Direcciones de programa: las da de alta administración desde /admin.
+    match /directors/{email} {
+      allow get: if isAdmin() || (signedIn() && myEmail() == email);
+      allow list, write: if isAdmin();
     }
 
     // Abrir y cerrar la votación: lectura pública, escritura solo administración.

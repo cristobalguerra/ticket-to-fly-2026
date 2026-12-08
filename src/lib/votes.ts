@@ -4,6 +4,7 @@ import {
 import { db } from '../firebase'
 import type { Career, Vote } from '../types'
 import { CURRENT, type Edition } from './editions'
+import { normalizeEmail, recordVoter } from './faculty'
 
 const col = collection(db, 'votes')
 
@@ -44,6 +45,12 @@ export async function submitAllVotes(
   }
   batch.set(voteRef(voter.uid, 'general'), { ...base, career: 'general', projectId: generalVoteProjectId, voteType: 'general' })
   await batch.commit()
+  await recordVoter(voter)
+}
+
+/** Solo cuentan los votos de cuentas confirmadas como docentes. */
+export function countedVotes(votes: Vote[], approved: { has(email: string): boolean }): Vote[] {
+  return votes.filter((v) => approved.has(normalizeEmail(v.voterEmail ?? '')))
 }
 
 function editionQuery(edition: Edition) {

@@ -8,13 +8,15 @@ interface Props {
   label: string
   /** Exige además que la cuenta esté dada de alta como administradora. */
   admin?: boolean
+  /** Exige que la cuenta sea dirección de programa (o administradora). */
+  director?: boolean
 }
 
 const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'
 const BUTTON =
   'code text-[13px] md:text-sm bg-udem-black text-white px-5 py-3.5 hover:bg-udem-yellow hover:text-black focus-visible:bg-udem-yellow focus-visible:text-black outline-none disabled:opacity-50'
 
-export default function AuthGate({ children, label, admin = false }: Props) {
+export default function AuthGate({ children, label, admin = false, director = false }: Props) {
   const session = useSession()
 
   // Solo en desarrollo local: ?nogate permite revisar el diseño sin iniciar
@@ -22,7 +24,7 @@ export default function AuthGate({ children, label, admin = false }: Props) {
   // siendo las que protegen los datos.
   if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('nogate')) return <>{children}</>
 
-  if (!session.loading && session.user && (!admin || session.admin)) return <>{children}</>
+  if (!session.loading && session.user && (!admin || session.admin) && (!director || session.director)) return <>{children}</>
 
   return (
     <Layout showBack showFooter={false}>
@@ -31,7 +33,7 @@ export default function AuthGate({ children, label, admin = false }: Props) {
         {session.loading ? (
           <Loader2 className="w-6 h-6 animate-spin text-udem-black/40 mt-8" />
         ) : session.user ? (
-          <Denied email={session.user.email ?? ''} />
+          <Denied email={session.user.email ?? ''} role={admin ? 'de administración' : 'para confirmar docentes'} />
         ) : (
           <SignInPanel />
         )}
@@ -73,11 +75,11 @@ export function SignInPanel() {
   )
 }
 
-function Denied({ email }: { email: string }) {
+function Denied({ email, role }: { email: string; role: string }) {
   return (
     <div className="mt-8">
       <p className="text-[15px] leading-[1.6] text-udem-black/85 max-w-[46ch]">
-        La cuenta <strong className="font-bold">{email}</strong> no tiene permisos de administración.
+        La cuenta <strong className="font-bold">{email}</strong> no tiene permisos {role}.
       </p>
       <button type="button" onClick={() => signOut()} className={`${BUTTON} mt-6`} style={{ transition: `background-color 160ms ${EASE}, color 160ms ${EASE}` }}>
         Cambiar de cuenta

@@ -4,7 +4,8 @@ import confetti from 'canvas-confetti'
 import { CAREERS, type Project } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
-import { getVotes, tallyVotes } from '../lib/votes'
+import { countedVotes, getVotes, tallyVotes } from '../lib/votes'
+import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
 
 // Modo ceremonia: una pantalla por premio, pensada para proyectarse.
@@ -47,17 +48,18 @@ function Stage() {
 
   useEffect(() => {
     let alive = true
-    Promise.allSettled([getProjects(), getVotes()]).then(([p, v]) => {
+    Promise.allSettled([getProjects(), getVotes(), getFaculty()]).then(([p, v, f]) => {
       if (!alive) return
       const projects = p.status === 'fulfilled' ? p.value : []
       setProjects(projects)
-      if (v.status === 'rejected') {
-        console.error(v.reason)
+      // Sin la lista de docentes confirmados no se sabe qué votos cuentan.
+      if (v.status === 'rejected' || f.status === 'rejected') {
+        console.error(v.status === 'rejected' ? v.reason : (f as PromiseRejectedResult).reason)
         setFailed(true)
         return
       }
       const map = new Map(projects.map((x) => [x.id, { projectName: x.projectName, career: x.career }]))
-      const { careerTallies, generalTally } = tallyVotes(v.value, map)
+      const { careerTallies, generalTally } = tallyVotes(countedVotes(v.value, f.value), map)
       const result: WinnerInfo[] = []
       for (const c of CAREERS) {
         const w = pickWinners(projects, careerTallies[c.key])
