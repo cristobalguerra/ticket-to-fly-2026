@@ -11,18 +11,13 @@ import Layout from '../components/Layout'
 const LABEL = 'code text-[13px] md:text-sm text-udem-black/70'
 const LINK = 'code text-[13px] underline underline-offset-4 outline-none disabled:opacity-50'
 
-// Los mismos colores de la hoja de asignación, para que cada dirección
-// reconozca su zona de un vistazo.
-const COLOR: Record<Career, string> = {
-  LDG: '#F7B3CF', LINT: '#E58E8E', LDI: '#A6EE5C', LA: '#BDE2F6', LAED: '#FAD27C', POSG: '#CB9BF4', LDM: '#F1A65C',
-}
 const NAME = Object.fromEntries(CAREERS.map((c) => [c.key, c.name])) as Record<Career, string>
 const WITH_SLOTS = CAREERS.filter((c) => slots.some((s) => s.career === c.key))
 
 const CW = 42
 const CH = 26
 const PAD = 6
-const TOP = 44
+const TOP = 60
 const W = COLS * CW + PAD * 2
 const H = ROWS * CH + TOP * 2
 // Solo en desarrollo local: ?como=LDG deja revisar el acomodo sin iniciar
@@ -42,6 +37,7 @@ export default function Plano() {
   const [career, setCareer] = useState<Career | null>(null)
   const [pick, setPick] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
+  const [spot, setSpot] = useState<Career | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
@@ -73,6 +69,8 @@ export default function Plano() {
   const unplaced = editing
     ? projects.filter((p) => p.career === editing && !placed.has(p.id)).sort((a, b) => a.projectName.localeCompare(b.projectName, 'es'))
     : []
+  // Carrera resaltada: la que se está acomodando o la que se eligió en la lista.
+  const lit = editing ?? spot
   const picked = projects.find((p) => p.id === pick && p.career === editing) ?? null
 
   async function save(changes: [Project, string | null][]) {
@@ -120,14 +118,20 @@ export default function Plano() {
 
         <p aria-live="polite" className="text-sm text-red-700 mt-8 min-h-5">{error}</p>
 
-        <ul className="flex flex-wrap gap-x-5 gap-y-2 mt-2">
+        <ul className="flex flex-wrap gap-1.5 mt-2">
           {WITH_SLOTS.map((c) => {
             const all = slotsOf(c.key)
             const used = all.filter((s) => bySlot.has(s.id)).length
+            const on = lit === c.key
             return (
-              <li key={c.key} className="code text-[13px] flex items-center gap-2" title={c.name}>
-                <span aria-hidden className="inline-block w-3.5 h-3.5 border border-udem-black" style={{ background: COLOR[c.key] }} />
-                {c.key} <span className="text-udem-black/55 tabular-nums">{used}/{all.length}</span>
+              <li key={c.key}>
+                <button
+                  type="button" title={c.name} aria-pressed={on}
+                  onClick={() => (mine.some((m) => m.key === c.key) ? (setCareer(c.key), setPick(null)) : setSpot(spot === c.key ? null : c.key))}
+                  className={`code text-[13px] px-3 py-2 border-2 border-udem-black outline-none hover:bg-udem-yellow hover:text-black focus-visible:bg-udem-yellow focus-visible:text-black ${on ? 'bg-udem-black text-white' : 'bg-white'}`}
+                >
+                  {c.key} <span className="opacity-60 tabular-nums">{used}/{all.length}</span>
+                </button>
               </li>
             )
           })}
@@ -141,8 +145,8 @@ export default function Plano() {
             {AXIS_BOTTOM.map((n, i) => (
               <text key={n} x={px(i * 6 + 2.5)} y={H - 8} textAnchor="middle" className="cond" fontSize="30">{n}</text>
             ))}
-            <line x1={0} x2={W} y1={TOP - 10} y2={TOP - 10} stroke="#111" strokeWidth="2" />
-            <line x1={0} x2={W} y1={H - TOP + 10} y2={H - TOP + 10} stroke="#111" strokeWidth="2" />
+            <line x1={0} x2={W} y1={TOP - 24} y2={TOP - 24} stroke="#111" strokeWidth="2" />
+            <line x1={0} x2={W} y1={H - TOP + 24} y2={H - TOP + 24} stroke="#111" strokeWidth="2" />
 
             {/* Centro del piso: volado y escaleras, como referencia. */}
             <rect x={px(CORE.x)} y={py(CORE.y)} width={CORE.w * CW} height={CORE.h * CH} fill="#fff" />
@@ -162,15 +166,20 @@ export default function Plano() {
                   <line key={i} x1={px(t.x + i + 1)} x2={px(t.x + i + 1)} y1={py(t.y)} y2={py(t.y + 2)} stroke="#111" strokeWidth="0.5" />
                 ))}
                 <line x1={px(t.x)} x2={px(t.x + t.w)} y1={py(t.y + 1)} y2={py(t.y + 1)} stroke="#111" strokeWidth="0.5" />
+                {t.career && (
+                  <text x={px(t.x)} y={py(t.y) - 7} className="code" fontSize="12" fill="#111" fillOpacity={lit && lit !== t.career ? 0.3 : 0.7}>{t.career}</text>
+                )}
               </g>
             ))}
 
             {slots.map((s) => {
               const project = bySlot.get(s.id)
               const own = s.career === editing
-              const target = own && !!picked
-              const dim = !!editing && !own
+              const target = own && !!picked && !project
+              const dim = !!lit && s.career !== lit
               const label = `${NAME[s.career]}, lugar ${s.n}: ${project ? project.projectName : 'libre'}`
+              const fill = target ? '#FFF500' : project ? '#111111' : '#DEDBD1'
+              const ink = project && !target ? '#FFF500' : '#111111'
               return (
                 <g
                   key={s.id}
@@ -181,19 +190,11 @@ export default function Plano() {
                   onClick={() => onSlot(s)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSlot(s) } }}
                   className="cursor-pointer outline-none group"
-                  opacity={dim ? 0.35 : 1}
+                  opacity={dim ? 0.3 : 1}
                 >
                   <title>{label}</title>
-                  <rect
-                    x={px(s.x)} y={py(s.y)} width={CW} height={CH}
-                    fill={target && !project ? '#FFF500' : COLOR[s.career]}
-                    stroke="#111" strokeWidth={project ? 2.5 : 0.5}
-                  />
-                  {project && <circle cx={px(s.x) + 8} cy={py(s.y) + 8} r="3.5" fill="#111" />}
-                  <text
-                    x={px(s.x) + CW - 5} y={py(s.y) + CH - 7} textAnchor="end" className="code" fontSize="13"
-                    fontWeight={project ? 700 : 400} fill="#111"
-                  >
+                  <rect x={px(s.x)} y={py(s.y)} width={CW} height={CH} fill={fill} stroke="#111" strokeWidth="0.5" />
+                  <text x={px(s.x) + CW - 5} y={py(s.y) + CH - 7} textAnchor="end" className="code" fontSize="13" fontWeight={project ? 700 : 400} fill={ink}>
                     {s.n}
                   </text>
                   {/* El lugar completo: celda con número + celda blanca de enfrente. */}
@@ -256,19 +257,6 @@ export default function Plano() {
               </p>
             ) : (
               <>
-                {mine.length > 1 && (
-                  <div className="flex flex-wrap gap-2 mb-5" role="tablist" aria-label="Carrera">
-                    {mine.map((c) => (
-                      <button
-                        key={c.key} type="button" role="tab" aria-selected={c.key === editing}
-                        onClick={() => { setCareer(c.key); setPick(null) }}
-                        className={`code text-[13px] px-3 py-2 border-2 border-udem-black outline-none focus-visible:bg-udem-yellow ${c.key === editing ? 'bg-udem-black text-white' : 'bg-white'}`}
-                      >
-                        {c.key}
-                      </button>
-                    ))}
-                  </div>
-                )}
                 <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
                   {picked
                     ? `Ahora toca en el plano un lugar de ${NAME[editing]} para «${picked.projectName}».`
