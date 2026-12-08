@@ -7,9 +7,11 @@ import { CURRENT } from '../lib/editions'
 import { countedVotes, getVotes, tallyVotes } from '../lib/votes'
 import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
+import PrizeWheel from '../components/PrizeWheel'
 
 // Modo ceremonia: una pantalla por premio, pensada para proyectarse.
-// Avanza con clic, espacio, Enter o →; retrocede con ←.
+// Cada premio empieza con el tambor de proyectos girando; el siguiente clic
+// (o espacio, Enter, →) lo frena en el ganador y lo revela. Retrocede con ←.
 
 interface WinnerInfo {
   project: Project
@@ -45,6 +47,8 @@ function Stage() {
   const [failed, setFailed] = useState(false)
   // -1 = portada
   const [idx, setIdx] = useState(-1)
+  // spin = tambor girando · landing = frenando en el ganador · reveal = ganador en pantalla
+  const [phase, setPhase] = useState<'spin' | 'landing' | 'reveal'>('spin')
 
   useEffect(() => {
     let alive = true
@@ -102,27 +106,47 @@ function Stage() {
     setIdx(-1)
   }
 
-  const go = useCallback((next: number) => {
-    if (!winners || next < -1 || next >= winners.length) return
-    setIdx(next)
-    if (next >= 0) window.setTimeout(() => celebrate(winners[next].general), 450)
-  }, [winners, celebrate])
+  const reveal = useCallback(() => {
+    if (!winners || idx < 0) return
+    setPhase('reveal')
+    window.setTimeout(() => celebrate(winners[idx].general), 450)
+  }, [winners, idx, celebrate])
+
+  const advance = useCallback(() => {
+    if (!winners) return
+    // Sin animaciones (preferencia del sistema) se pasa directo al ganador.
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (idx >= 0 && phase === 'spin') { if (still) reveal(); else setPhase('landing'); return }
+    if (idx >= 0 && phase === 'landing') { reveal(); return }
+    if (idx + 1 >= winners.length) return
+    setIdx(idx + 1)
+    setPhase('spin')
+  }, [winners, idx, phase, reveal])
+
+  const back = useCallback(() => {
+    if (idx < 0) return
+    if (phase !== 'spin') { setPhase('spin'); return }
+    setIdx(idx - 1)
+    setPhase(idx - 1 >= 0 ? 'reveal' : 'spin')
+  }, [idx, phase])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); go(idx + 1) }
-      if (e.key === 'ArrowLeft') { e.preventDefault(); go(idx - 1) }
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); advance() }
+      if (e.key === 'ArrowLeft') { e.preventDefault(); back() }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [go, idx])
+  }, [advance, back])
 
   const current = idx >= 0 && winners ? winners[idx] : null
+  // Compiten los proyectos de la carrera; por el premio general, todos.
+  const contenders = current ? (current.general ? projects : projects.filter((p) => p.career === current.label)) : []
 
   return (
     <div
       className="board min-h-dvh flex flex-col px-5 md:px-10 pt-5 md:pt-8 pb-6 md:pb-8 cursor-pointer select-none"
-      onClick={() => go(idx + 1)}
+      onClick={advance}
     >
       <header className="flex items-start justify-between gap-6 code text-[13px] md:text-[15px] text-white/70">
         <p>
@@ -172,6 +196,22 @@ function Stage() {
           </h1>
           <p className="code text-[13px] md:text-[15px] text-white/70 mt-8">
             {total} {total === 1 ? 'premio' : 'premios'} · Clic o → para comenzar
+          </p>
+        </div>
+      ) : phase !== 'reveal' ? (
+        <div key={`wheel-${idx}`} className="ceremony-reveal flex-1 flex flex-col justify-end">
+          <PrizeWheel items={contenders} winnerId={current.project.id} landing={phase === 'landing'} onLanded={reveal} />
+          <p className="code text-[15px] md:text-xl mt-8">
+            <span className={current.general ? 'bg-udem-yellow text-black px-2 py-1' : 'text-udem-yellow'}>
+              {current.label}
+            </span>
+            <span className="text-white/70 ml-4">{current.sublabel}</span>
+          </p>
+          <p className="cond mt-4 -ml-[0.015em]" style={{ fontSize: 'clamp(2.5rem, 7vw, 7rem)' }}>
+            {phase === 'landing' ? 'Y el ganador es…' : `${contenders.length} ${contenders.length === 1 ? 'proyecto' : 'proyectos'}`}
+          </p>
+          <p className="code text-[13px] md:text-[15px] text-white/70 mt-4 min-h-6">
+            {phase === 'spin' ? 'Clic o → para revelar' : ''}
           </p>
         </div>
       ) : (
