@@ -221,6 +221,27 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .flight-path[data-style="yellow"] { mix-blend-mode: normal; }
 
+/* En la revelación de la Ceremonia el avión planea sobre el nombre ganador. */
+.flight-path.ceremony-plane {
+  left: 68%;
+  top: 38%;
+  width: 1.45em;
+  animation: flightGlide 8s ease-in-out infinite, planeIn 500ms linear 1300ms both;
+}
+@keyframes planeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+/* El avión se mezcla solo con lo que hay en su capa: en el premio de la
+   Escuela la capa del texto toma el amarillo cuando la cortina ya cubrió. */
+.ceremony-gold {
+  animation: goldIn 1ms linear 540ms both;
+}
+@keyframes goldIn {
+  from { background: transparent; }
+  to { background: var(--color-udem-yellow); }
+}
+
 .flight-plane {
   display: block;
   width: 100%;

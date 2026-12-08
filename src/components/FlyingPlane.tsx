@@ -45,7 +45,15 @@ function nextStyle(current: Style): Style {
   return others[Math.floor(Math.random() * others.length)]
 }
 
-export default function FlyingPlane() {
+// Sobre fondo oscuro el avión es blanco; sobre fondo amarillo (premio de la
+// Escuela) es amarillo, para que al mezclarse se vea negro y recorte el texto.
+const TONES = {
+  white: { ink: '#fff', mid: '#8f8f8f', dark: '#3d3d3d', block: '#FFF500' },
+  yellow: { ink: '#FFF500', mid: '#8f8a00', dark: '#3d3b00', block: '#0C0C0C' },
+}
+
+export default function FlyingPlane({ tone = 'white', className = '' }: { tone?: keyof typeof TONES; className?: string }) {
+  const { ink, mid, dark, block } = TONES[tone]
   const id = useId()
   const [style, setStyle] = useState<Style>('solid')
   const [lit, setLit] = useState(true)
@@ -85,28 +93,28 @@ export default function FlyingPlane() {
   const lines = `${id}-lines`
 
   return (
-    <span className="flight-path" data-style={style} aria-hidden>
+    <span className={`flight-path ${className}`} data-style={style} aria-hidden>
         <svg className="flight-plane" viewBox={`0 0 ${W} ${H}`} style={{ opacity: lit ? 1 : 0 }}>
           <defs>
             <pattern id={dots} width="64" height="64" patternUnits="userSpaceOnUse">
-              <circle cx="32" cy="32" r="21" fill="#fff" />
+              <circle cx="32" cy="32" r="21" fill={ink} />
             </pattern>
             <pattern id={lines} width="54" height="54" patternUnits="userSpaceOnUse">
-              <rect width="54" height="24" fill="#fff" />
+              <rect width="54" height="24" fill={ink} />
             </pattern>
           </defs>
 
           {style === 'solid' && (
             <>
-              <path fill="#fff" d={FACETS.top} />
-              <path fill="#8f8f8f" d={FACETS.fold} />
-              <path fill="#3d3d3d" d={FACETS.under} />
-              <path fill="#fff" d={FACETS.right} />
+              <path fill={ink} d={FACETS.top} />
+              <path fill={mid} d={FACETS.fold} />
+              <path fill={dark} d={FACETS.under} />
+              <path fill={ink} d={FACETS.right} />
             </>
           )}
 
           {style === 'outline' && (
-            <g fill="none" stroke="#fff" strokeWidth="20" strokeLinejoin="round">
+            <g fill="none" stroke={ink} strokeWidth="20" strokeLinejoin="round">
               <path d={FACETS.top} />
               <path d={FACETS.fold} />
               <path d={FACETS.right} />
@@ -116,11 +124,11 @@ export default function FlyingPlane() {
           {style === 'dots' && <path fill={`url(#${dots})`} d={SILHOUETTE} />}
 
           {style === 'pixels' &&
-            PIXELS.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={CELL - 6} height={CELL - 6} fill="#fff" />)}
+            PIXELS.map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width={CELL - 6} height={CELL - 6} fill={ink} />)}
 
           {style === 'lines' && <path fill={`url(#${lines})`} d={SILHOUETTE} />}
 
-          {style === 'yellow' && <path fill="#FFF500" d={SILHOUETTE} />}
+          {style === 'yellow' && <path fill={block} d={SILHOUETTE} />}
         </svg>
     </span>
   )

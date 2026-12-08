@@ -6,6 +6,7 @@ import { CURRENT } from '../lib/editions'
 import { countedVotes, getVotes, tallyVotes } from '../lib/votes'
 import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
+import FlyingPlane from '../components/FlyingPlane'
 import PrizeWheel, { LANDING_MS } from '../components/PrizeWheel'
 import { musicBed, musicBuild, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
 
@@ -160,8 +161,15 @@ function Stage() {
       {phase === 'reveal' && current && (
         <div key={`wipe-${idx}`} className={gold ? 'ceremony-flood' : 'ceremony-wipe'} aria-hidden />
       )}
+      <img
+        src={import.meta.env.BASE_URL + 'udem-logo.svg'}
+        alt="UDEM"
+        width={526}
+        height={264}
+        className="absolute top-0 right-0 z-10 h-12 md:h-16 w-auto"
+      />
       <header
-        className={`relative z-10 flex items-start justify-between gap-6 code text-[13px] md:text-[15px] ${soft}`}
+        className={`relative z-10 flex items-start justify-between gap-6 pr-24 md:pr-36 code text-[13px] md:text-[15px] ${soft}`}
         style={{ transition: 'color 200ms linear 430ms' }}
       >
         <p>
@@ -210,7 +218,12 @@ function Stage() {
       ) : !current ? (
         <div className="ceremony-reveal flex-1 flex flex-col justify-end">
           <h1 className="cond board-title -ml-[0.015em] whitespace-nowrap">
-            Ticket <br className="md:hidden" />to Fly
+            Ticket <br className="md:hidden" />
+            <span className="flight-anchor">
+              to
+              <FlyingPlane />
+            </span>{' '}
+            Fly
           </h1>
           <p className="code text-[13px] md:text-[15px] text-white/70 mt-8">
             {total} {total === 1 ? 'premio' : 'premios'} · Clic o → para comenzar
@@ -233,7 +246,7 @@ function Stage() {
           </p>
         </div>
       ) : (
-        <div key={idx} className={`relative z-10 flex-1 grid md:grid-cols-12 gap-x-10 gap-y-8 items-end mt-8 ${gold ? 'text-black' : ''}`}>
+        <div key={idx} className={`relative z-10 flex-1 grid md:grid-cols-12 gap-x-10 gap-y-8 items-end mt-8 ${gold ? 'text-black ceremony-gold' : ''}`}>
           <div className={`md:order-1 order-2 ${current.project.coverUrl ? 'md:col-span-7' : 'md:col-span-12'}`}>
             <p className="ceremony-fade code text-[15px] md:text-xl" style={{ '--d': '520ms' } as React.CSSProperties}>
               <span className={gold ? 'bg-black text-udem-yellow px-2 py-1' : 'text-udem-yellow'}>
@@ -241,10 +254,13 @@ function Stage() {
               </span>
               <span className={`${soft} ml-4`}>{current.sublabel}</span>
             </p>
-            <div className="ceremony-mask mt-4">
-              <h2 className="cond -ml-[0.015em] break-words" style={{ fontSize: 'clamp(3.5rem, 11vw, 12rem)' }}>
-                {current.project.projectName.split(':')[0].trim()}
-              </h2>
+            <div className="relative mt-4" style={{ fontSize: 'clamp(3.5rem, 11vw, 12rem)' }}>
+              <div className="ceremony-mask">
+                <h2 className="cond -ml-[0.015em] break-words" style={{ fontSize: '1em' }}>
+                  {current.project.projectName.split(':')[0].trim()}
+                </h2>
+              </div>
+              <FlyingPlane className="ceremony-plane" tone={gold ? 'yellow' : 'white'} />
             </div>
             <div className="ceremony-mask mt-4" style={{ '--d': '700ms' } as React.CSSProperties}>
               <p className="text-xl md:text-3xl font-bold leading-snug max-w-[34ch]">{current.project.teamName}</p>
@@ -263,6 +279,13 @@ function Stage() {
           )}
         </div>
       )}
+      {/* Firma institucional: EAD · CRGS · UDEM. El archivo es blanco; sobre amarillo pasa a negro. */}
+      <img
+        src={import.meta.env.BASE_URL + 'logos-ead.svg'}
+        alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada · UDEM"
+        className="relative z-10 h-14 md:h-20 w-auto self-start mt-8 md:mt-10"
+        style={{ filter: gold ? 'brightness(0)' : undefined, transition: 'filter 200ms linear 430ms' }}
+      />
     </div>
   )
 }
