@@ -24,6 +24,9 @@ interface WinnerInfo {
 }
 
 // La cortina amarilla tapa la pantalla a los 430 ms: ahí cae el golpe de sonido.
+// La edición que sigue, para la despedida: tras Otoño viene Primavera del año siguiente.
+const NEXT_EDITION = CURRENT.season === 'Otoño' ? `Primavera ${CURRENT.year + 1}` : `Otoño ${CURRENT.year}`
+
 const WIPE_COVER_MS = 250
 
 export default function Ceremony() {
@@ -87,6 +90,8 @@ function Stage() {
   }, [])
 
   const total = winners?.length ?? 0
+  // Tras el último premio, un clic más vuelve al logo para despedir a la sala.
+  const [ended, setEnded] = useState(false)
 
   function startRehearsal() {
     const sample: WinnerInfo[] = []
@@ -122,18 +127,22 @@ function Stage() {
       return
     }
     if (idx >= 0 && phase === 'landing') { reveal(); return }
-    if (idx + 1 >= winners.length) return
+    if (idx + 1 >= winners.length) {
+      if (phase === 'reveal' && !ended) { musicStop(); setEnded(true) }
+      return
+    }
     musicBed(idx + 1)
     setIdx(idx + 1)
     setPhase('spin')
-  }, [winners, idx, phase, reveal])
+  }, [winners, idx, phase, reveal, ended])
 
   const back = useCallback(() => {
     if (idx < 0) return
+    if (ended) { setEnded(false); return }
     if (phase !== 'spin') { musicBed(idx); setPhase('spin'); return }
     setIdx(idx - 1)
     setPhase(idx - 1 >= 0 ? 'reveal' : 'spin')
-  }, [idx, phase])
+  }, [idx, phase, ended])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -147,7 +156,7 @@ function Stage() {
 
   useEffect(() => () => musicStop(), [])
 
-  const current = idx >= 0 && winners ? winners[idx] : null
+  const current = !ended && idx >= 0 && winners ? winners[idx] : null
   // Compiten los proyectos de la carrera; por el premio general, todos.
   const contenders = current ? (current.general ? projects : projects.filter((p) => p.career === current.label)) : []
   // El premio de la Escuela se revela con la pantalla entera en amarillo.
@@ -179,7 +188,7 @@ function Stage() {
           {rehearsal ? <span className="bg-udem-yellow text-black px-1.5">Ensayo · no son resultados</span> : 'Premiación'}
         </p>
         <p className="tabular-nums text-right">
-          {idx >= 0 && total > 0 && <>{String(idx + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</>}
+          {!ended && idx >= 0 && total > 0 && <>{String(idx + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</>}
         </p>
       </header>
 
@@ -210,7 +219,7 @@ function Stage() {
           )}
         </Message>
       ) : !current ? (
-        <div className="ceremony-reveal flex-1 flex flex-col justify-end">
+        <div key={ended ? 'cierre' : 'bienvenida'} className="ceremony-reveal flex-1 flex flex-col justify-end">
           <h1 className="cond board-title -ml-[0.015em] whitespace-nowrap">
             Ticket <br className="md:hidden" />
             <span className="flight-anchor">
@@ -220,7 +229,7 @@ function Stage() {
             Fly
           </h1>
           <p className="cond mt-6 -ml-[0.015em]" style={{ fontSize: 'clamp(2.5rem, 7vw, 7rem)' }}>
-            Bienvenidos
+            {ended ? `Nos vemos en ${NEXT_EDITION}` : 'Bienvenidos'}
           </p>
           <p className="code text-[15px] md:text-xl mt-4">
             <span className="text-udem-yellow">Premiación</span>
