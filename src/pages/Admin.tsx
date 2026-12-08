@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { CAREERS, type Project, type Vote } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
-import { countedVotes, getVotes, resetAllVotes, deleteVotes, tallyVotes } from '../lib/votes'
+import { countedVotes, getVotes, onVotesChange, resetAllVotes, deleteVotes, tallyVotes } from '../lib/votes'
 import {
   addDirector, approveFaculty, getDirectors, getFaculty, normalizeEmail, parseEmails, removeDirector, revokeFaculty, type Faculty,
 } from '../lib/faculty'
@@ -67,6 +67,8 @@ function Dashboard() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState('')
+  const [stamp, setStamp] = useState<Date | null>(null)
+  const [live, setLive] = useState(false)
 
   const loadData = useCallback(async () => {
     setRefreshing(true)
@@ -92,7 +94,12 @@ function Dashboard() {
       setLoading(false)
     })
     const unsub = onVotingStatusChange(setVotingOpenState)
-    return () => { alive = false; unsub() }
+    // Los votos llegan solos: no hace falta recargar para ver cómo va.
+    const unsubVotes = onVotesChange(
+      (next) => { if (alive) { setVotes(next); setStamp(new Date()); setLive(true) } },
+      (e) => { console.error(e); if (alive) setLive(false) },
+    )
+    return () => { alive = false; unsub(); unsubVotes() }
   }, [])
 
   async function toggleVoting() {
@@ -160,9 +167,46 @@ function Dashboard() {
   )
   const pendingVoters = voters.filter((v) => !isApproved(v.email)).length
 
-  const generalRows = Object.entries(generalTally)
-    .sort((a, b) => b[1] - a[1])
-    .map(([id, count]) => ({ id, count, name: projectsMap.get(id)?.projectName ?? id, detail: projectsMap.get(id)?.career ?? '' }))
+  // Votos de cuentas aún sin confirmar: no cuentan, pero se muestran aparte
+  // para saber si pueden cambiar el resultado.
+  const waiting = tallyVotes(votes.filter((v) => !isApproved(v.voterEmail ?? '')), projectsMap)
+  const byCount = (a: ResultRow, b: ResultRow) => b.count - a.count || b.pending - a.pending || a.name.localeCompare(b.name, 'es')
+  const generalIds = new Set([...Object.keys(generalTally), ...Object.keys(waiting.generalTally)])
+  const sections: Section[] = [
+    {
+      key: 'general',
+      label: 'EAD',
+      name: 'Mejor proyecto de la Escuela',
+      rows: [...generalIds]
+        .map((id) => ({
+          id,
+          count: generalTally[id] ?? 0,
+          pending: waiting.generalTally[id] ?? 0,
+          name: projectsMap.get(id)?.projectName ?? id,
+          detail: projectsMap.get(id)?.career ?? '',
+        }))
+        .sort(byCount),
+    },
+    ...CAREERS.map((c) => ({
+      key: c.key as string,
+      label: c.key as string,
+      name: c.name,
+      rows: projects
+        .filter((p) => p.career === c.key)
+        .map((p) => ({
+          id: p.id,
+          count: careerTallies[c.key]?.[p.id] ?? 0,
+          pending: waiting.careerTallies[c.key]?.[p.id] ?? 0,
+          name: p.projectName,
+          detail: p.teamName,
+        }))
+        .sort(byCount),
+    })).filter((s) => s.rows.length > 0),
+  ]
+
+  const lastVote = votes.reduce<Date | null>((max, v) => (!max || v.createdAt > max ? v.createdAt : max), null)
+  const clock = (d: Date, seconds = false) =>
+    d.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit', ...(seconds ? { second: '2-digit' } : {}) })
 
   return (
     <Layout showBack>
@@ -176,7 +220,7 @@ function Dashboard() {
           <Fact value={votingOpen === null ? '—' : votingOpen ? 'Abierta' : 'Cerrada'} label="Votación" accent={votingOpen === true} />
           <Fact value={String(totalVoters)} label="Docentes que votaron" />
           <Fact value={String(pendingVoters)} label="Por confirmar" accent={pendingVoters > 0} />
-          <Fact value={String(projects.length)} label="Proyectos" />
+          <Fact value={lastVote ? clock(lastVote) : '—'} label="Último voto" />
         </dl>
 
         <div className="stagger-in flex flex-wrap gap-2 mt-10" data-i="2">
@@ -191,29 +235,34 @@ function Dashboard() {
           </button>
         </div>
 
-        <p aria-live="polite" className="text-sm text-red-700 mt-4 min-h-5">{error}</p>
+        <p className={`${LABEL} mt-4 tabular-nums`}>
+          {live ? (
+            <><span className="inline-block size-2 rounded-full bg-green-600 mr-2 align-middle" aria-hidden />En vivo{stamp ? ` · actualizado ${clock(stamp, true)}` : ''}</>
+          ) : (
+            'Sin conexión en vivo · usa Actualizar'
+          )}
+        </p>
+
+        <p aria-live="polite" className="text-sm text-red-700 mt-2 min-h-5">{error}</p>
 
         {loading ? (
           <p className={`${LABEL} mt-16`}>Cargando…</p>
         ) : (
           <>
-            <Row label="Mejor proyecto EAD" note={`${generalRows.reduce((a, r) => a + r.count, 0)} votos`}>
-              <Results rows={generalRows} empty="Sin votos aún" />
+            <Row label="Quién va ganando" note="Solo votos confirmados">
+              <Overview sections={sections} />
             </Row>
 
-            {CAREERS.map((c) => {
-              const tally = careerTallies[c.key] ?? {}
-              const rows = projects
-                .filter((p) => p.career === c.key)
-                .map((p) => ({ id: p.id, count: tally[p.id] ?? 0, name: p.projectName, detail: p.teamName }))
-                .sort((a, b) => b.count - a.count)
-              if (rows.length === 0) return null
-              return (
-                <Row key={c.key} label={`${c.key} · ${c.name}`} note={`${rows.reduce((a, r) => a + r.count, 0)} votos`}>
-                  <Results rows={rows} empty="Sin proyectos" />
-                </Row>
-              )
-            })}
+            {sections.map((s) => (
+              <Row
+                key={s.key}
+                id={`resultado-${s.key}`}
+                label={s.key === 'general' ? 'Mejor proyecto EAD' : `${s.label} · ${s.name}`}
+                note={sectionNote(s)}
+              >
+                <Results rows={s.rows} empty="Sin votos aún" />
+              </Row>
+            ))}
 
             <Row label="Quién votó" note={`${voters.length} cuentas`}>
               {voters.length === 0 ? (
@@ -322,9 +371,9 @@ function Fact({ value, label, accent }: { value: string; label: string; accent?:
   )
 }
 
-function Row({ label, note, children }: { label: string; note?: string; children: React.ReactNode }) {
+function Row({ id, label, note, children }: { id?: string; label: string; note?: string; children: React.ReactNode }) {
   return (
-    <section className="grid md:grid-cols-12 gap-x-8 gap-y-4 mt-14 md:mt-20">
+    <section id={id} className="grid md:grid-cols-12 gap-x-8 gap-y-4 mt-14 md:mt-20 scroll-mt-6">
       <div className="md:col-span-3">
         <h2 className={LABEL}>{label}</h2>
         {note && <p className="code text-[13px] text-udem-black/50 mt-1 tabular-nums">{note}</p>}
@@ -337,8 +386,83 @@ function Row({ label, note, children }: { label: string; note?: string; children
 interface ResultRow {
   id: string
   count: number
+  /** Votos de cuentas sin confirmar: todavía no cuentan. */
+  pending: number
   name: string
   detail: string
+}
+
+interface Section {
+  key: string
+  label: string
+  name: string
+  rows: ResultRow[]
+}
+
+const sum = (rows: ResultRow[], field: 'count' | 'pending') => rows.reduce((a, r) => a + r[field], 0)
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+
+function sectionNote(s: Section) {
+  const waiting = sum(s.rows, 'pending')
+  return `${plural(sum(s.rows, 'count'), 'voto', 'votos')}${waiting > 0 ? ` · ${waiting} por confirmar` : ''}`
+}
+
+// Una tarjeta por premio: quién va arriba, con cuánta ventaja y si los votos
+// que faltan por confirmar alcanzan para cambiarlo.
+function Overview({ sections }: { sections: Section[] }) {
+  return (
+    <ul className="grid sm:grid-cols-2 xl:grid-cols-4 gap-1">
+      {sections.map((s) => {
+        const top = s.rows[0]?.count ?? 0
+        const leaders = top > 0 ? s.rows.filter((r) => r.count === top) : []
+        const second = s.rows.find((r) => r.count < top)?.count ?? 0
+        const margin = top - second
+        const waiting = sum(s.rows, 'pending')
+        const tie = leaders.length > 1
+        const open = leaders.length === 1 && waiting >= margin
+        return (
+          <li key={s.key}>
+            <button
+              type="button"
+              onClick={() => document.getElementById(`resultado-${s.key}`)?.scrollIntoView({ behavior: 'smooth' })}
+              className="w-full h-full text-left bg-white p-4 flex flex-col gap-3 outline-none hover:bg-udem-yellow/40 focus-visible:bg-udem-yellow/40"
+              style={ACTION_STYLE}
+            >
+              <span className="flex items-baseline justify-between gap-3">
+                <span className="code text-[13px] font-bold">{s.label}</span>
+                <span className="code text-[13px] text-udem-black/60 tabular-nums">{plural(sum(s.rows, 'count'), 'voto', 'votos')}</span>
+              </span>
+              {leaders.length === 0 ? (
+                <span className="text-base text-udem-black/55">Sin votos aún</span>
+              ) : (
+                <>
+                  <span className="flex items-start justify-between gap-3">
+                    <span className="text-lg leading-tight font-bold">
+                      {tie && <span className="code text-[13px] bg-udem-yellow px-1.5 py-0.5 mr-2 align-middle">Empate</span>}
+                      {leaders.map((l) => l.name).join(' · ')}
+                    </span>
+                    <span className="cond text-5xl tabular-nums leading-[0.8] shrink-0">{top}</span>
+                  </span>
+                  <span className="code text-[13px] text-udem-black/70 mt-auto">
+                    {tie ? `${leaders.length} proyectos con ${plural(top, 'voto', 'votos')}` : `+${margin} sobre el segundo`}
+                  </span>
+                </>
+              )}
+              {waiting > 0 && (
+                <span className="code text-[13px] text-udem-black/70">
+                  {open || tie || leaders.length === 0 ? (
+                    <span className="bg-udem-yellow px-1.5 py-0.5">{waiting} por confirmar pueden cambiarlo</span>
+                  ) : (
+                    `${waiting} por confirmar no lo cambian`
+                  )}
+                </span>
+              )}
+            </button>
+          </li>
+        )
+      })}
+    </ul>
+  )
 }
 
 function Results({ rows, empty }: { rows: ResultRow[]; empty: string }) {
@@ -362,6 +486,11 @@ function Results({ rows, empty }: { rows: ResultRow[]; empty: string }) {
               <p className={`text-base leading-snug truncate ${leading ? 'font-bold' : ''}`}>{r.name}</p>
               <p className="text-sm text-udem-black/65 truncate">{r.detail}</p>
             </div>
+            {r.pending > 0 && (
+              <p className="relative code text-[13px] text-udem-black/70 tabular-nums shrink-0" title="Votos de cuentas aún sin confirmar; no cuentan todavía">
+                +{r.pending} por confirmar
+              </p>
+            )}
             <p className="relative cond text-4xl tabular-nums shrink-0">{r.count}</p>
             <p className="relative code text-[13px] text-udem-black/70 tabular-nums w-10 text-right shrink-0">{pct}%</p>
           </li>

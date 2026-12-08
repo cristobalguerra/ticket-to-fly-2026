@@ -1,5 +1,6 @@
 import {
-  collection, doc, getDoc, getDocs, query, where, serverTimestamp, writeBatch,
+  collection, doc, getDoc, getDocs, onSnapshot, query, where, serverTimestamp, writeBatch,
+  type QueryDocumentSnapshot,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import type { Career, Vote } from '../types'
@@ -61,11 +62,16 @@ function editionQuery(edition: Edition) {
 
 export async function getVotes(edition: Edition = CURRENT): Promise<Vote[]> {
   const snap = await getDocs(editionQuery(edition))
-  return snap.docs.map((d) => ({
-    id: d.id,
-    ...d.data(),
-    createdAt: d.data().createdAt?.toDate?.() ?? new Date(),
-  })) as Vote[]
+  return snap.docs.map(toVote)
+}
+
+function toVote(d: QueryDocumentSnapshot): Vote {
+  return { id: d.id, ...d.data(), createdAt: d.data().createdAt?.toDate?.() ?? new Date() } as Vote
+}
+
+/** Votos en vivo: avisa cada vez que entra, cambia o se borra uno. Devuelve cómo dejar de escuchar. */
+export function onVotesChange(onVotes: (votes: Vote[]) => void, onError: (e: Error) => void, edition: Edition = CURRENT) {
+  return onSnapshot(editionQuery(edition), (snap) => onVotes(snap.docs.map(toVote)), onError)
 }
 
 // Borra únicamente los votos de la edición en curso. Los de ediciones
