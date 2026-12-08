@@ -252,7 +252,7 @@ export default function Plano() {
               </>
             ) : !editing ? (
               <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
-                La cuenta {session.user?.email} no tiene una carrera asignada. Pídela a administración.
+                Solo las direcciones de programa acomodan proyectos. La cuenta {session.user?.email} no tiene una carrera asignada.
               </p>
             ) : (
               <>

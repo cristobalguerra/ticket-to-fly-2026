@@ -4,7 +4,7 @@ import {
 } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { app, db } from '../firebase'
-import { CAREERS, type Career } from '../types'
+import type { Career } from '../types'
 
 export const auth = getAuth(app)
 export const DOMAIN = 'udem.edu'
@@ -54,7 +54,7 @@ export interface Session {
   admin: boolean
   /** Puede confirmar docentes: dirección de programa o administración. */
   director: boolean
-  /** Carreras cuyos proyectos puede acomodar en el plano. Administración: todas. */
+  /** Carreras cuyos proyectos puede acomodar en Terminal 6. Solo direcciones con carrera marcada. */
   careers: Career[]
   loading: boolean
 }
@@ -72,7 +72,7 @@ export function useSession(): Session {
         const [admin, d] = await Promise.all([checkAdmin(u), checkDirector(u)])
         setSession({
           user: u, admin, director: admin || d.director,
-          careers: admin ? CAREERS.map((c) => c.key) : d.careers,
+          careers: d.careers,
           loading: false,
         })
       }),
