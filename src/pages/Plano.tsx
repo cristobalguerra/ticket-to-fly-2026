@@ -39,6 +39,7 @@ export default function Plano() {
   const [pick, setPick] = useState<string | null>(null)
   const [focus, setFocus] = useState<string | null>(null)
   const [spot, setSpot] = useState<Career | null>(null)
+  const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
@@ -97,7 +98,7 @@ export default function Plano() {
       if (occupant && !confirm(`El lugar ${slot.n} ya lo tiene «${occupant.projectName}». ¿Cambiarlo por «${picked.projectName}»?`)) return
       const changes: [Project, string | null][] = occupant ? [[occupant, null], [picked, slot.id]] : [[picked, slot.id]]
       setPick(null)
-      setFocus(slot.id)
+      setFocus(null)
       await save(changes)
       return
     }
@@ -105,6 +106,7 @@ export default function Plano() {
   }
 
   const focused = slots.find((s) => s.id === focus) ?? null
+  const hovered = hover ? slots.find((s) => s.id === hover.id) ?? null : null
   const focusedProject = focused ? bySlot.get(focused.id) ?? null : null
 
   return (
@@ -189,11 +191,14 @@ export default function Plano() {
                   aria-label={label}
                   aria-pressed={focus === s.id}
                   onClick={() => onSlot(s)}
+                  onMouseMove={(e) => setHover({ id: s.id, x: e.clientX, y: e.clientY })}
+                  onMouseLeave={() => setHover(null)}
+                  onFocus={(e) => { const r = e.currentTarget.getBoundingClientRect(); setHover({ id: s.id, x: r.right, y: r.bottom }) }}
+                  onBlur={() => setHover(null)}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSlot(s) } }}
                   className="cursor-pointer outline-none group"
                   opacity={dim ? 0.3 : 1}
                 >
-                  <title>{label}</title>
                   <rect x={px(s.x)} y={py(s.y)} width={CW} height={CH} fill={fill} stroke="#111" strokeWidth="0.5" />
                   <text x={px(s.x) + CW - 5} y={py(s.y) + CH - 7} textAnchor="end" className="code" fontSize="13" fontWeight={project ? 700 : 400} fill={ink}>
                     {s.n}
@@ -211,8 +216,10 @@ export default function Plano() {
         </div>
 
         <p aria-live="polite" className="code text-[13px] text-udem-black/70 mt-4 min-h-5">
-          {loading ? 'Cargando…' : focused && !focusedProject ? `${focused.career} ${focused.n} · libre` : 'Toca un lugar para ver su proyecto.'}
+          {loading ? 'Cargando…' : focused && !focusedProject ? `${focused.career} ${focused.n} · libre` : 'Pasa el cursor por un lugar para ver su proyecto.'}
         </p>
+
+        {hovered && !focusedProject && <HoverCard slot={hovered} project={bySlot.get(hovered.id) ?? null} x={hover!.x} y={hover!.y} />}
 
         {focused && focusedProject && (
           <ProjectSheet
@@ -264,6 +271,33 @@ export default function Plano() {
         )}
       </div>
     </Layout>
+  )
+}
+
+/** Ficha que sigue al cursor: basta pasar por un lugar para ver qué proyecto va ahí. */
+function HoverCard({ slot, project, x, y }: { slot: Slot; project: Project | null; x: number; y: number }) {
+  const width = project ? 300 : 150
+  const height = project ? 330 : 44
+  const left = Math.max(8, Math.min(x + 16, window.innerWidth - width - 8))
+  const top = y + 16 + height > window.innerHeight ? Math.max(8, y - height - 12) : y + 16
+
+  return createPortal(
+    <div aria-hidden className="fixed z-40 pointer-events-none bg-board text-white shadow-2xl" style={{ left, top, width }}>
+      {project?.coverUrl && <img src={project.coverUrl} alt="" className="w-full h-40 object-cover" />}
+      <div className="p-3.5">
+        <p className="code text-[12px]">
+          <span className="text-udem-yellow">{slot.career} {slot.n}</span>
+          <span className="text-white/60"> · {project ? (project.withCareer ? careerLabel(project) : NAME[slot.career]) : 'Libre'}</span>
+        </p>
+        {project && (
+          <>
+            <p className="font-black text-[17px] leading-[1.1] mt-2.5 line-clamp-3">{project.projectName}</p>
+            <p className="text-[13px] text-white/70 mt-1.5 line-clamp-2">{project.teamName}</p>
+          </>
+        )}
+      </div>
+    </div>,
+    document.body,
   )
 }
 
