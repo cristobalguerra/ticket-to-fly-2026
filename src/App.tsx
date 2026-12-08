@@ -6,6 +6,7 @@ import Admin from './pages/Admin'
 import Ceremony from './pages/Ceremony'
 import Info from './pages/Info'
 import Faculty from './pages/Faculty'
+import Plano from './pages/Plano'
 import Projects, { Archive } from './pages/Projects'
 
 export default function App() {
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="/docentes" element={<Faculty />} />
         <Route path="/ceremony" element={<Ceremony />} />
         <Route path="/info" element={<Info />} />
+        <Route path="/plano" element={<Plano />} />
         <Route path="/projects" element={<Projects />} />
         <Route path="/archivo" element={<Archive />} />
         <Route path="/archivo/:edition" element={<Archive />} />

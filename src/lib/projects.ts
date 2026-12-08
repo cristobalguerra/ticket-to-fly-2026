@@ -115,3 +115,9 @@ export async function deleteProject(id: string) {
   await deleteDoc(doc(db, 'projects', id))
   byCareerCache = null
 }
+
+/** Asigna o libera (null) el lugar del proyecto en el plano. */
+export async function setProjectSlot(id: string, slotId: string | null) {
+  await updateDoc(doc(db, 'projects', id), { slotId })
+  byCareerCache = null
+}

@@ -42,8 +42,21 @@ service cloud.firestore {
     function myEmail() {
       return request.auth.token.email.lower();
     }
+    // Plano: cada dirección acomoda los proyectos de sus carreras. Solo puede
+    // cambiar el lugar (`slotId`), nada más del proyecto.
+    function directsCareer(career) {
+      return isDirector()
+        && career in get(/databases/$(database)/documents/directors/$(myEmail())).data.get('careers', []);
+    }
+    function onlySlotChange() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['slotId'])
+        && (request.resource.data.slotId == null
+          || (request.resource.data.slotId is string
+              && request.resource.data.slotId.matches('^' + resource.data.career + '-[0-9]{1,2}$')));
+    }
     match /projects/{id} {
       allow read: if true;
+      allow update: if directsCareer(resource.data.career) && onlySlotChange();
       allow create: if signedIn() && validProject()
         && (isAdmin() || request.resource.data.editors == [myEmail()]);
       allow update: if signedIn() && validProject()

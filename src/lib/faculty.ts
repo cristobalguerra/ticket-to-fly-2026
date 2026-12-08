@@ -1,9 +1,10 @@
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { DOMAIN } from './auth'
 import { CURRENT, type Edition } from './editions'
+import type { Career } from '../types'
 
 // Quién puede votar se decide después de votar: cualquier cuenta @udem.edu
 // deja su voto, pero solo cuenta cuando administración o una dirección de
@@ -72,14 +73,26 @@ export async function isApprovedFaculty(email: string): Promise<boolean | null> 
   }
 }
 
-export async function getDirectors(): Promise<string[]> {
+export interface Director {
+  email: string
+  /** Carreras cuyos proyectos acomoda en el plano. */
+  careers: Career[]
+}
+
+export async function getDirectors(): Promise<Director[]> {
   const snap = await getDocs(collection(db, 'directors'))
-  return snap.docs.map((d) => d.id).sort()
+  return snap.docs
+    .map((d) => ({ email: d.id, careers: (d.data().careers ?? []) as Career[] }))
+    .sort((a, b) => a.email.localeCompare(b.email))
+}
+
+export function setDirectorCareers(email: string, careers: Career[]) {
+  return updateDoc(doc(db, 'directors', normalizeEmail(email)), { careers })
 }
 
 export function addDirector(email: string, addedBy: string) {
   const id = normalizeEmail(email)
-  return setDoc(doc(db, 'directors', id), { email: id, addedBy: normalizeEmail(addedBy), addedAt: serverTimestamp() })
+  return setDoc(doc(db, 'directors', id), { email: id, careers: [], addedBy: normalizeEmail(addedBy), addedAt: serverTimestamp() })
 }
 
 export function removeDirector(email: string) {

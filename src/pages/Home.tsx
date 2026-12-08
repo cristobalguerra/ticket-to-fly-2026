@@ -95,6 +95,11 @@ export default function Home() {
               <Arrow />
               Información
             </Link>
+            <Link to="/plano" className="stagger-in cond board-row" data-i="6">
+              <Arrow />
+              Plano
+              <span className="code board-status">6.º piso</span>
+            </Link>
             <Link to="/upload" className="stagger-in cond board-row" data-i="6">
               <Arrow />
               Subir proyecto

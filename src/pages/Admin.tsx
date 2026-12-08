@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { CAREERS, type Project, type Vote } from '../types'
+import { CAREERS, type Career, type Project, type Vote } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
 import { countedVotes, getVotes, onVotesChange, resetAllVotes, deleteVotes, tallyVotes } from '../lib/votes'
 import {
-  addDirector, approveFaculty, getDirectors, getFaculty, normalizeEmail, parseEmails, removeDirector, revokeFaculty, type Faculty,
+  addDirector, approveFaculty, getDirectors, getFaculty, normalizeEmail, parseEmails, removeDirector, revokeFaculty, setDirectorCareers,
+  type Director, type Faculty,
 } from '../lib/faculty'
 import { useSession } from '../lib/auth'
 import { onVotingStatusChange, setVotingOpen } from '../lib/settings'
@@ -60,7 +61,7 @@ function Dashboard() {
   const [projects, setProjects] = useState<Project[]>([])
   const [votes, setVotes] = useState<Vote[]>([])
   const [faculty, setFaculty] = useState<Map<string, Faculty>>(new Map())
-  const [directors, setDirectors] = useState<string[]>([])
+  const [directors, setDirectors] = useState<Director[]>([])
   const [newDirector, setNewDirector] = useState('')
   const me = useSession().user?.email ?? ''
   const [votingOpen, setVotingOpenState] = useState<boolean | null>(null)
@@ -139,6 +140,12 @@ function Dashboard() {
     if (valid.length === 0) { setError('Escribe un correo @udem.edu válido.'); return }
     for (const email of valid) await addDirector(email, me)
     setNewDirector('')
+    await loadData()
+  }
+
+  async function toggleDirectorCareer(d: Director, career: Career) {
+    const careers = d.careers.includes(career) ? d.careers.filter((c) => c !== career) : [...d.careers, career]
+    await setDirectorCareers(d.email, careers)
     await loadData()
   }
 
@@ -309,16 +316,31 @@ function Dashboard() {
             <Row label="Direcciones de programa" note={`${directors.length} ${directors.length === 1 ? 'cuenta' : 'cuentas'}`}>
               <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
                 Estas cuentas pueden entrar a <Link to="/docentes" className="underline underline-offset-4">Docentes</Link> y
-                confirmar quién es docente. No ven los resultados ni por quién votó cada persona.
+                confirmar quién es docente. No ven los resultados ni por quién votó cada persona. Marca su carrera para que
+                acomoden sus proyectos en el <Link to="/plano" className="underline underline-offset-4">Plano</Link>.
               </p>
               {directors.length > 0 && (
                 <ul className="max-w-4xl space-y-1 mt-5">
-                  {directors.map((email) => (
-                    <li key={email} className="bg-white flex flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
-                      <span className="code text-[13px] text-udem-black/70 normal-case">{email}</span>
+                  {directors.map((d) => (
+                    <li key={d.email} className="bg-white flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+                      <span className="code text-[13px] text-udem-black/70 normal-case">{d.email}</span>
+                      <span className="flex flex-wrap gap-1" role="group" aria-label={`Carreras de ${d.email}`}>
+                        {CAREERS.map((c) => (
+                          <button
+                            key={c.key}
+                            type="button"
+                            title={c.name}
+                            aria-pressed={d.careers.includes(c.key)}
+                            onClick={() => toggleDirectorCareer(d, c.key)}
+                            className={`code text-[12px] px-2 py-1 border border-udem-black outline-none focus-visible:bg-udem-yellow ${d.careers.includes(c.key) ? 'bg-udem-black text-white' : 'bg-white text-udem-black/70'}`}
+                          >
+                            {c.key}
+                          </button>
+                        ))}
+                      </span>
                       <button
                         type="button"
-                        onClick={() => handleRemoveDirector(email)}
+                        onClick={() => handleRemoveDirector(d.email)}
                         className="code text-[13px] ml-auto underline underline-offset-4 hover:text-red-700 focus-visible:text-red-700 outline-none"
                       >
                         Quitar

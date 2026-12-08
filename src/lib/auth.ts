@@ -4,6 +4,7 @@ import {
 } from 'firebase/auth'
 import { doc, getDoc } from 'firebase/firestore'
 import { app, db } from '../firebase'
+import { CAREERS, type Career } from '../types'
 
 export const auth = getAuth(app)
 export const DOMAIN = 'udem.edu'
@@ -39,12 +40,12 @@ export async function checkAdmin(user: User): Promise<boolean> {
 }
 
 /** Las direcciones de programa confirman docentes: colección `directors`, id = correo. */
-export async function checkDirector(user: User): Promise<boolean> {
+export async function checkDirector(user: User): Promise<{ director: boolean; careers: Career[] }> {
   try {
     const snap = await getDoc(doc(db, 'directors', (user.email ?? '').toLowerCase()))
-    return snap.exists()
+    return { director: snap.exists(), careers: (snap.data()?.careers ?? []) as Career[] }
   } catch {
-    return false
+    return { director: false, careers: [] }
   }
 }
 
@@ -53,21 +54,27 @@ export interface Session {
   admin: boolean
   /** Puede confirmar docentes: dirección de programa o administración. */
   director: boolean
+  /** Carreras cuyos proyectos puede acomodar en el plano. Administración: todas. */
+  careers: Career[]
   loading: boolean
 }
 
 export function useSession(): Session {
-  const [session, setSession] = useState<Session>({ user: null, admin: false, director: false, loading: true })
+  const [session, setSession] = useState<Session>({ user: null, admin: false, director: false, careers: [], loading: true })
 
   useEffect(
     () =>
       onAuthStateChanged(auth, async (u) => {
         if (!isUdem(u)) {
-          setSession({ user: null, admin: false, director: false, loading: false })
+          setSession({ user: null, admin: false, director: false, careers: [], loading: false })
           return
         }
-        const [admin, director] = await Promise.all([checkAdmin(u), checkDirector(u)])
-        setSession({ user: u, admin, director: admin || director, loading: false })
+        const [admin, d] = await Promise.all([checkAdmin(u), checkDirector(u)])
+        setSession({
+          user: u, admin, director: admin || d.director,
+          careers: admin ? CAREERS.map((c) => c.key) : d.careers,
+          loading: false,
+        })
       }),
     [],
   )
