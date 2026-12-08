@@ -230,7 +230,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   left: 74%;
   top: 16%;
   width: 2.3em;
-  animation: flightGlide 8s ease-in-out infinite, planeIn 500ms linear 1300ms both;
+  animation: flightGlide 8s ease-in-out infinite, planeIn 300ms linear 650ms both;
 }
 @keyframes planeIn {
   from { opacity: 0; }
@@ -239,7 +239,7 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 /* El avión se mezcla solo con lo que hay en su capa: en el premio de la
    Escuela la capa del texto toma el amarillo cuando la cortina ya cubrió. */
 .ceremony-gold {
-  animation: goldIn 1ms linear 540ms both;
+  animation: goldIn 1ms linear 310ms both;
 }
 @keyframes goldIn {
   from { background: transparent; }
@@ -296,7 +296,8 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 
 /* Revelación del ganador: una cortina amarilla cruza la pantalla y, detrás,
    el nombre sube desde una máscara y la imagen se descubre de abajo arriba.
-   Todo espera 450 ms, que es cuando la cortina ya tapó la pantalla. */
+   Todo espera unos 250 ms, que es cuando la cortina ya tapó la pantalla,
+   y entra rápido: el ganador ya se conoce, la revelación no debe frenar. */
 .ceremony-wipe,
 .ceremony-flood {
   position: absolute;
@@ -308,12 +309,12 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
 }
 .ceremony-wipe {
   z-index: 30;
-  animation: ceremonyWipe 980ms cubic-bezier(0.77, 0, 0.18, 1) both;
+  animation: ceremonyWipe 560ms cubic-bezier(0.77, 0, 0.18, 1) both;
 }
 /* Premio de la Escuela: la cortina no se retira, la pantalla queda amarilla. */
 .ceremony-flood {
   z-index: 0;
-  animation: ceremonyFlood 520ms cubic-bezier(0.77, 0, 0.18, 1) both;
+  animation: ceremonyFlood 300ms cubic-bezier(0.77, 0, 0.18, 1) both;
 }
 @keyframes ceremonyWipe {
   0% { transform: scaleX(0); transform-origin: left; }
@@ -330,26 +331,26 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   padding-block: 0.25rem;
 }
 .ceremony-mask > * {
-  animation: ceremonyRise 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  animation-delay: var(--d, 480ms);
+  animation: ceremonyRise 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 240ms);
 }
 @keyframes ceremonyRise {
   from { transform: translateY(112%); }
   to { transform: translateY(0); }
 }
 .ceremony-fade {
-  animation: ceremonyFade 700ms var(--ease-out-strong) both;
-  animation-delay: var(--d, 480ms);
+  animation: ceremonyFade 400ms var(--ease-out-strong) both;
+  animation-delay: var(--d, 240ms);
 }
 @keyframes ceremonyFade {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
 }
 .ceremony-image {
-  animation: ceremonyImage 1300ms cubic-bezier(0.16, 1, 0.3, 1) 560ms both;
+  animation: ceremonyImage 700ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
 }
 .ceremony-image img {
-  animation: ceremonyImageZoom 1900ms cubic-bezier(0.16, 1, 0.3, 1) 560ms both;
+  animation: ceremonyImageZoom 1100ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
 }
 @keyframes ceremonyImage {
   from { clip-path: inset(100% 0 0 0); }

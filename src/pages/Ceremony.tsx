@@ -24,7 +24,7 @@ interface WinnerInfo {
 }
 
 // La cortina amarilla tapa la pantalla a los 430 ms: ahí cae el golpe de sonido.
-const WIPE_COVER_MS = 430
+const WIPE_COVER_MS = 250
 
 export default function Ceremony() {
   return (
@@ -171,7 +171,7 @@ function Stage() {
       />
       <header
         className={`relative z-10 flex items-start justify-between gap-6 pr-24 md:pr-36 code text-[13px] md:text-[15px] ${soft}`}
-        style={{ transition: 'color 200ms linear 430ms' }}
+        style={{ transition: 'color 150ms linear 250ms' }}
       >
         <p>
           Ticket to Fly <span className={gold ? 'text-black' : 'text-udem-yellow'}>{CURRENT.label}</span>
@@ -249,7 +249,7 @@ function Stage() {
       ) : (
         <div key={idx} className={`relative z-10 flex-1 grid md:grid-cols-12 gap-x-10 gap-y-8 items-end mt-8 ${gold ? 'text-black ceremony-gold' : ''}`}>
           <div className={`md:order-1 order-2 ${current.project.coverUrl ? 'md:col-span-7' : 'md:col-span-12'}`}>
-            <p className="ceremony-fade code text-[15px] md:text-xl" style={{ '--d': '520ms' } as React.CSSProperties}>
+            <p className="ceremony-fade code text-[15px] md:text-xl" style={{ '--d': '260ms' } as React.CSSProperties}>
               <span className={gold ? 'bg-black text-udem-yellow px-2 py-1' : 'text-udem-yellow'}>
                 {current.label}
               </span>
@@ -263,11 +263,11 @@ function Stage() {
               </div>
               <FlyingPlane className="ceremony-plane" tone={gold ? 'yellow' : 'white'} />
             </div>
-            <div className="ceremony-mask mt-4" style={{ '--d': '700ms' } as React.CSSProperties}>
+            <div className="ceremony-mask mt-4" style={{ '--d': '330ms' } as React.CSSProperties}>
               <p className="text-xl md:text-3xl font-bold leading-snug max-w-[34ch]">{current.project.teamName}</p>
             </div>
             {!rehearsal && (
-              <p className={`ceremony-fade code text-[13px] md:text-[15px] ${soft} mt-6 tabular-nums`} style={{ '--d': '1100ms' } as React.CSSProperties}>
+              <p className={`ceremony-fade code text-[13px] md:text-[15px] ${soft} mt-6 tabular-nums`} style={{ '--d': '520ms' } as React.CSSProperties}>
                 {current.votes} {current.votes === 1 ? 'voto' : 'votos'}
               </p>
             )}
@@ -285,7 +285,7 @@ function Stage() {
         src={import.meta.env.BASE_URL + 'logos-ead.svg'}
         alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada · UDEM"
         className="relative z-10 h-28 md:h-[min(10rem,18vh)] w-auto max-w-full self-end mt-6"
-        style={{ filter: gold ? 'brightness(0)' : undefined, transition: 'filter 200ms linear 430ms' }}
+        style={{ filter: gold ? 'brightness(0)' : undefined, transition: 'filter 150ms linear 250ms' }}
       />
     </div>
   )

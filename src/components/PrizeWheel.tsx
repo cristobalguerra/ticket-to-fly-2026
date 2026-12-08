@@ -20,7 +20,8 @@ const MAX_CARDS = 16
 const MIN_CARDS = 8
 const IDLE_SPEED = 14 // grados por segundo
 export const LANDING_MS = 4600
-const HOLD_MS = 1100
+// Apenas un respiro sobre el ganador: ya se sabe quién es, alargarlo enfría.
+const HOLD_MS = 150
 
 function buildCards(items: Project[], winnerId: string): Project[] {
   const winner = items.find((p) => p.id === winnerId)
