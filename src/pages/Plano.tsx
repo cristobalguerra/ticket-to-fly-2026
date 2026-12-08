@@ -50,7 +50,7 @@ export default function Plano() {
       setError('')
     } catch (err) {
       console.error(err)
-      setError('No se pudo cargar el plano. Recarga la página.')
+      setError('No se pudo cargar la terminal. Recarga la página.')
     } finally {
       setLoading(false)
     }
@@ -112,18 +112,13 @@ export default function Plano() {
     <Layout showBack>
       <div className="px-4 md:px-8 pb-20">
         <div className="pt-8 md:pt-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <h1 className="cond text-[18vw] sm:text-[8.5rem] md:text-[11rem] -ml-[0.015em]">Plano</h1>
+          <h1 className="cond text-[17vw] sm:text-[8.5rem] md:text-[11rem] -ml-[0.015em]">Terminal 6</h1>
           <p className="code text-[13px] md:text-[15px] leading-[1.7] pb-2 md:pb-4">
             Sexto piso<br />{CURRENT.label}
           </p>
         </div>
 
-        <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch] mt-8">
-          Cada lugar es la celda de color con su número y la celda blanca de enfrente, que es para extender el proyecto.
-          Un punto negro marca los lugares que ya tienen proyecto.
-        </p>
-
-        <p aria-live="polite" className="text-sm text-red-700 mt-4 min-h-5">{error}</p>
+        <p aria-live="polite" className="text-sm text-red-700 mt-8 min-h-5">{error}</p>
 
         <ul className="flex flex-wrap gap-x-5 gap-y-2 mt-2">
           {WITH_SLOTS.map((c) => {
@@ -139,7 +134,7 @@ export default function Plano() {
         </ul>
 
         <div className="overflow-x-auto mt-6 -mx-4 md:mx-0 px-4 md:px-0">
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[820px] max-w-[1280px] select-none" role="group" aria-label="Plano del sexto piso">
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[820px] max-w-[1280px] select-none" role="group" aria-label="Terminal 6: plano del sexto piso">
             {AXIS_TOP.map((n, i) => (
               <text key={n} x={px(i * 6 + 2.5)} y={26} textAnchor="middle" className="cond" fontSize="30">{n}</text>
             ))}

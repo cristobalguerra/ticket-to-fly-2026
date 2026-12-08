@@ -317,7 +317,7 @@ function Dashboard() {
               <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
                 Estas cuentas pueden entrar a <Link to="/docentes" className="underline underline-offset-4">Docentes</Link> y
                 confirmar quién es docente. No ven los resultados ni por quién votó cada persona. Marca su carrera para que
-                acomoden sus proyectos en el <Link to="/plano" className="underline underline-offset-4">Plano</Link>.
+                acomoden sus proyectos en el <Link to="/terminal" className="underline underline-offset-4">Terminal 6</Link>.
               </p>
               {directors.length > 0 && (
                 <ul className="max-w-4xl space-y-1 mt-5">
