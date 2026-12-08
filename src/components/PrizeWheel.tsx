@@ -38,6 +38,9 @@ function buildCards(items: Project[], winnerId: string): Project[] {
   return list
 }
 
+// El alto de la pantalla también limita: debajo van el texto y los logotipos.
+const cardWidth = () => Math.min(window.innerWidth * 0.3, window.innerHeight * 0.36, 440)
+
 export default function PrizeWheel({ items, winnerId, landing, onLanded, onTick }: Props) {
   const cards = useMemo(() => buildCards(items, winnerId), [items, winnerId])
   const n = cards.length
@@ -46,13 +49,13 @@ export default function PrizeWheel({ items, winnerId, landing, onLanded, onTick 
   const angle = useRef(0)
   const landed = useRef(onLanded)
   const tick = useRef(onTick)
-  const [width, setWidth] = useState(() => Math.min(window.innerWidth * 0.3, 440))
+  const [width, setWidth] = useState(cardWidth)
   const [front, setFront] = useState(false)
 
   useEffect(() => { landed.current = onLanded; tick.current = onTick }, [onLanded, onTick])
 
   useEffect(() => {
-    const onResize = () => setWidth(Math.min(window.innerWidth * 0.3, 440))
+    const onResize = () => setWidth(cardWidth())
     window.addEventListener('resize', onResize)
     return () => window.removeEventListener('resize', onResize)
   }, [])

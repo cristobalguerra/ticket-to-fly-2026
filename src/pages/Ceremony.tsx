@@ -1,5 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Link } from 'react-router-dom'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { CAREERS, type Project } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
@@ -8,7 +7,7 @@ import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
 import FlyingPlane from '../components/FlyingPlane'
 import PrizeWheel, { LANDING_MS } from '../components/PrizeWheel'
-import { musicBed, musicBuild, musicLobby, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
+import { musicBed, musicBuild, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
 
 // Modo ceremonia: una pantalla por premio, pensada para proyectarse.
 // Cada premio empieza con el tambor de proyectos girando; el siguiente clic
@@ -79,10 +78,12 @@ function Stage() {
     return () => { alive = false }
   }, [])
 
-  const [sound, setSound] = useState(true)
+  // Sin botones en pantalla: la tecla M apaga o enciende la música.
+  const muted = useRef(false)
 
   const toggleSound = useCallback(() => {
-    setSound((on) => { setMuted(on); return !on })
+    muted.current = !muted.current
+    setMuted(muted.current)
   }, [])
 
   const total = winners?.length ?? 0
@@ -179,13 +180,6 @@ function Stage() {
         </p>
         <p className="tabular-nums text-right">
           {idx >= 0 && total > 0 && <>{String(idx + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</>}
-          <br />
-          <button type="button" onClick={(e) => { e.stopPropagation(); toggleSound() }} className="uppercase hover:underline outline-none focus-visible:underline mr-4">
-            Sonido: {sound ? 'sí' : 'no'}
-          </button>
-          <Link to="/admin" onClick={(e) => e.stopPropagation()} className="hover:underline outline-none focus-visible:underline">
-            Salir
-          </Link>
         </p>
       </header>
 
@@ -232,16 +226,6 @@ function Stage() {
             <span className="text-udem-yellow">Premiación</span>
             <span className="text-white/70 ml-4">Proyectos de Evaluación Final · {CURRENT.label}</span>
           </p>
-          <p className="code text-[13px] md:text-[15px] text-white/50 mt-6">
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); musicLobby() }}
-              className="uppercase hover:text-white focus-visible:text-white hover:underline outline-none mr-6"
-            >
-              → Música de entrada
-            </button>
-            Clic o → para comenzar
-          </p>
         </div>
       ) : phase !== 'reveal' ? (
         <div key={`wheel-${idx}`} className="ceremony-reveal flex-1 flex flex-col justify-end">
@@ -254,9 +238,6 @@ function Stage() {
           </p>
           <p className="cond mt-4 -ml-[0.015em]" style={{ fontSize: 'clamp(2.5rem, 7vw, 7rem)' }}>
             {phase === 'landing' ? 'Y el ganador es…' : `${contenders.length} ${contenders.length === 1 ? 'proyecto' : 'proyectos'}`}
-          </p>
-          <p className="code text-[13px] md:text-[15px] text-white/70 mt-4 min-h-6">
-            {phase === 'spin' ? 'Clic o → para revelar' : ''}
           </p>
         </div>
       ) : (
@@ -297,7 +278,7 @@ function Stage() {
       <img
         src={import.meta.env.BASE_URL + 'logos-ead.svg'}
         alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada · UDEM"
-        className="relative z-10 h-14 md:h-20 w-auto self-start mt-8 md:mt-10"
+        className="relative z-10 h-28 md:h-40 w-auto max-w-full self-end mt-8 md:mt-10"
         style={{ filter: gold ? 'brightness(0)' : undefined, transition: 'filter 200ms linear 430ms' }}
       />
     </div>
