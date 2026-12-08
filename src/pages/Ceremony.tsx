@@ -121,14 +121,14 @@ function Stage() {
     }
     if (idx >= 0 && phase === 'landing') { reveal(); return }
     if (idx + 1 >= winners.length) return
-    musicBed()
+    musicBed(idx + 1)
     setIdx(idx + 1)
     setPhase('spin')
   }, [winners, idx, phase, reveal])
 
   const back = useCallback(() => {
     if (idx < 0) return
-    if (phase !== 'spin') { musicBed(); setPhase('spin'); return }
+    if (phase !== 'spin') { musicBed(idx); setPhase('spin'); return }
     setIdx(idx - 1)
     setPhase(idx - 1 >= 0 ? 'reveal' : 'spin')
   }, [idx, phase])
