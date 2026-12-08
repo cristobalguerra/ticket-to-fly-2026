@@ -50,7 +50,7 @@ export default function Plano() {
       setError('')
     } catch (err) {
       console.error(err)
-      setError('No se pudo cargar la terminal. Recarga la página.')
+      setError('No se pudieron cargar los espacios. Recarga la página.')
     } finally {
       setLoading(false)
     }
@@ -112,7 +112,7 @@ export default function Plano() {
     <Layout showBack>
       <div className="px-4 md:px-8 pb-20">
         <div className="pt-8 md:pt-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-          <h1 className="cond text-[17vw] sm:text-[8.5rem] md:text-[11rem] -ml-[0.015em]">Terminal 6</h1>
+          <h1 className="cond text-[18vw] sm:text-[8.5rem] md:text-[11rem] -ml-[0.015em]">Espacios<br />Piso 6</h1>
           <p className="code text-[13px] md:text-[15px] leading-[1.7] pb-2 md:pb-4">
             Sexto piso<br />{CURRENT.label}
           </p>
@@ -134,7 +134,7 @@ export default function Plano() {
         </ul>
 
         <div className="overflow-x-auto mt-6 -mx-4 md:mx-0 px-4 md:px-0">
-          <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[820px] max-w-[1280px] select-none" role="group" aria-label="Terminal 6: plano del sexto piso">
+          <svg viewBox={`0 0 ${W} ${H}`} className="w-full min-w-[820px] max-w-[1280px] select-none" role="group" aria-label="Espacios del sexto piso">
             {AXIS_TOP.map((n, i) => (
               <text key={n} x={px(i * 6 + 2.5)} y={26} textAnchor="middle" className="cond" fontSize="30">{n}</text>
             ))}

@@ -20,6 +20,7 @@ export default function App() {
         <Route path="/docentes" element={<Faculty />} />
         <Route path="/ceremony" element={<Ceremony />} />
         <Route path="/info" element={<Info />} />
+        <Route path="/espacios" element={<Plano />} />
         <Route path="/terminal" element={<Plano />} />
         <Route path="/plano" element={<Plano />} />
         <Route path="/projects" element={<Projects />} />

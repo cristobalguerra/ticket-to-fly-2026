@@ -54,7 +54,7 @@ export interface Session {
   admin: boolean
   /** Puede confirmar docentes: dirección de programa o administración. */
   director: boolean
-  /** Carreras cuyos proyectos puede acomodar en Terminal 6. Solo direcciones con carrera marcada. */
+  /** Carreras cuyos proyectos puede acomodar en Espacios Piso 6. Solo direcciones con carrera marcada. */
   careers: Career[]
   loading: boolean
 }

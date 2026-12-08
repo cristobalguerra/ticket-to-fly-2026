@@ -95,10 +95,10 @@ export default function Home() {
               <Arrow />
               Información
             </Link>
-            <Link to="/terminal" className="stagger-in cond board-row" data-i="6">
+            <Link to="/espacios" className="stagger-in cond board-row" data-i="6">
               <Arrow />
-              Terminal 6
-              <span className="code board-status">Lugares</span>
+              Espacios
+              <span className="code board-status">Piso 6</span>
             </Link>
             <Link to="/upload" className="stagger-in cond board-row" data-i="6">
               <Arrow />
