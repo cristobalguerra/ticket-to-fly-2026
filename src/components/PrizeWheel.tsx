@@ -12,12 +12,14 @@ interface Props {
   landing: boolean
   /** Se llama cuando el ganador quedó al frente. */
   onLanded: () => void
+  /** Se llama cada vez que un proyecto cruza el frente mientras frena. */
+  onTick?: () => void
 }
 
 const MAX_CARDS = 16
 const MIN_CARDS = 8
 const IDLE_SPEED = 14 // grados por segundo
-const LANDING_MS = 4600
+export const LANDING_MS = 4600
 const HOLD_MS = 1100
 
 function buildCards(items: Project[], winnerId: string): Project[] {
@@ -36,17 +38,18 @@ function buildCards(items: Project[], winnerId: string): Project[] {
   return list
 }
 
-export default function PrizeWheel({ items, winnerId, landing, onLanded }: Props) {
+export default function PrizeWheel({ items, winnerId, landing, onLanded, onTick }: Props) {
   const cards = useMemo(() => buildCards(items, winnerId), [items, winnerId])
   const n = cards.length
   const step = n > 0 ? 360 / n : 0
   const drum = useRef<HTMLDivElement>(null)
   const angle = useRef(0)
   const landed = useRef(onLanded)
+  const tick = useRef(onTick)
   const [width, setWidth] = useState(() => Math.min(window.innerWidth * 0.3, 440))
   const [front, setFront] = useState(false)
 
-  useEffect(() => { landed.current = onLanded }, [onLanded])
+  useEffect(() => { landed.current = onLanded; tick.current = onTick }, [onLanded, onTick])
 
   useEffect(() => {
     const onResize = () => setWidth(Math.min(window.innerWidth * 0.3, 440))
@@ -82,19 +85,24 @@ export default function PrizeWheel({ items, winnerId, landing, onLanded }: Props
     let target = -winnerIdx * step
     while (target > from - 720) target -= 360
     const start = last
-    const tick = (now: number) => {
+    // Un clic por cada tarjeta que cruza el frente (a medio camino entre dos).
+    const slot = (deg: number) => Math.floor(-deg / step + 0.5)
+    let passed = slot(from)
+    const frame = (now: number) => {
       const t = Math.min(1, (now - start) / LANDING_MS)
       const eased = 1 - Math.pow(1 - t, 4)
       angle.current = from + (target - from) * eased
       apply()
+      const at = slot(angle.current)
+      if (at !== passed) { passed = at; tick.current?.() }
       if (t < 1) {
-        raf = requestAnimationFrame(tick)
+        raf = requestAnimationFrame(frame)
       } else {
         setFront(true)
         hold = window.setTimeout(() => landed.current(), HOLD_MS)
       }
     }
-    raf = requestAnimationFrame(tick)
+    raf = requestAnimationFrame(frame)
     return () => { cancelAnimationFrame(raf); window.clearTimeout(hold) }
   }, [landing, cards, winnerId, n, step, radius])
 

@@ -1,17 +1,18 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Link } from 'react-router-dom'
-import confetti from 'canvas-confetti'
 import { CAREERS, type Project } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
 import { countedVotes, getVotes, tallyVotes } from '../lib/votes'
 import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
-import PrizeWheel from '../components/PrizeWheel'
+import PrizeWheel, { LANDING_MS } from '../components/PrizeWheel'
+import { playEnter, playReveal, playRiser, playTick, setMuted, unlockSound } from '../lib/sound'
 
 // Modo ceremonia: una pantalla por premio, pensada para proyectarse.
 // Cada premio empieza con el tambor de proyectos girando; el siguiente clic
 // (o espacio, Enter, →) lo frena en el ganador y lo revela. Retrocede con ←.
+// M apaga o enciende el sonido.
 
 interface WinnerInfo {
   project: Project
@@ -22,7 +23,8 @@ interface WinnerInfo {
   general: boolean
 }
 
-const COLORS = ['#FFF500', '#ffffff', '#8f8f8f']
+// La cortina amarilla tapa la pantalla a los 430 ms: ahí cae el golpe de sonido.
+const WIPE_COVER_MS = 430
 
 export default function Ceremony() {
   return (
@@ -76,17 +78,11 @@ function Stage() {
     return () => { alive = false }
   }, [])
 
-  const celebrate = useCallback((big: boolean) => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    confetti({ particleCount: big ? 220 : 110, spread: big ? 110 : 75, origin: { y: 0.6 }, colors: COLORS, gravity: 0.8, ticks: big ? 320 : 200 })
-    if (!big) return
-    const end = Date.now() + 3500
-    const frame = () => {
-      confetti({ particleCount: 3, angle: 60, spread: 60, origin: { x: 0 }, colors: COLORS, gravity: 0.7 })
-      confetti({ particleCount: 3, angle: 120, spread: 60, origin: { x: 1 }, colors: COLORS, gravity: 0.7 })
-      if (Date.now() < end) requestAnimationFrame(frame)
-    }
-    frame()
+  const [sound, setSound] = useState(true)
+  const stopRiser = useRef<() => void>(() => {})
+
+  const toggleSound = useCallback(() => {
+    setSound((on) => { setMuted(on); return !on })
   }, [])
 
   const total = winners?.length ?? 0
@@ -108,23 +104,33 @@ function Stage() {
 
   const reveal = useCallback(() => {
     if (!winners || idx < 0) return
+    stopRiser.current()
     setPhase('reveal')
-    window.setTimeout(() => celebrate(winners[idx].general), 450)
-  }, [winners, idx, celebrate])
+    const grand = winners[idx].general
+    window.setTimeout(() => playReveal(grand), WIPE_COVER_MS)
+  }, [winners, idx])
 
   const advance = useCallback(() => {
     if (!winners) return
+    unlockSound()
     // Sin animaciones (preferencia del sistema) se pasa directo al ganador.
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (idx >= 0 && phase === 'spin') { if (still) reveal(); else setPhase('landing'); return }
+    if (idx >= 0 && phase === 'spin') {
+      if (still) { reveal(); return }
+      stopRiser.current = playRiser(LANDING_MS / 1000)
+      setPhase('landing')
+      return
+    }
     if (idx >= 0 && phase === 'landing') { reveal(); return }
     if (idx + 1 >= winners.length) return
+    playEnter()
     setIdx(idx + 1)
     setPhase('spin')
   }, [winners, idx, phase, reveal])
 
   const back = useCallback(() => {
     if (idx < 0) return
+    stopRiser.current()
     if (phase !== 'spin') { setPhase('spin'); return }
     setIdx(idx - 1)
     setPhase(idx - 1 >= 0 ? 'reveal' : 'spin')
@@ -134,30 +140,45 @@ function Stage() {
     function onKey(e: KeyboardEvent) {
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'Enter') { e.preventDefault(); advance() }
       if (e.key === 'ArrowLeft') { e.preventDefault(); back() }
+      if (e.key === 'm' || e.key === 'M') toggleSound()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [advance, back])
+  }, [advance, back, toggleSound])
+
+  useEffect(() => () => stopRiser.current(), [])
 
   const current = idx >= 0 && winners ? winners[idx] : null
   // Compiten los proyectos de la carrera; por el premio general, todos.
   const contenders = current ? (current.general ? projects : projects.filter((p) => p.career === current.label)) : []
+  // El premio de la Escuela se revela con la pantalla entera en amarillo.
+  const gold = phase === 'reveal' && !!current?.general
+  const soft = gold ? 'text-black/70' : 'text-white/70'
 
   return (
     <div
       className="board min-h-dvh flex flex-col px-5 md:px-10 pt-5 md:pt-8 pb-6 md:pb-8 cursor-pointer select-none"
       onClick={advance}
     >
-      <header className="flex items-start justify-between gap-6 code text-[13px] md:text-[15px] text-white/70">
+      {phase === 'reveal' && current && (
+        <div key={`wipe-${idx}`} className={gold ? 'ceremony-flood' : 'ceremony-wipe'} aria-hidden />
+      )}
+      <header
+        className={`relative z-10 flex items-start justify-between gap-6 code text-[13px] md:text-[15px] ${soft}`}
+        style={{ transition: 'color 200ms linear 430ms' }}
+      >
         <p>
-          Ticket to Fly <span className="text-udem-yellow">{CURRENT.label}</span>
+          Ticket to Fly <span className={gold ? 'text-black' : 'text-udem-yellow'}>{CURRENT.label}</span>
           <br />
           {rehearsal ? <span className="bg-udem-yellow text-black px-1.5">Ensayo · no son resultados</span> : 'Premiación'}
         </p>
         <p className="tabular-nums text-right">
           {idx >= 0 && total > 0 && <>{String(idx + 1).padStart(2, '0')} / {String(total).padStart(2, '0')}</>}
           <br />
-          <Link to="/admin" onClick={(e) => e.stopPropagation()} className="text-white/60 hover:text-white outline-none focus-visible:text-white">
+          <button type="button" onClick={(e) => { e.stopPropagation(); toggleSound() }} className="uppercase hover:underline outline-none focus-visible:underline mr-4">
+            Sonido: {sound ? 'sí' : 'no'}
+          </button>
+          <Link to="/admin" onClick={(e) => e.stopPropagation()} className="hover:underline outline-none focus-visible:underline">
             Salir
           </Link>
         </p>
@@ -200,7 +221,7 @@ function Stage() {
         </div>
       ) : phase !== 'reveal' ? (
         <div key={`wheel-${idx}`} className="ceremony-reveal flex-1 flex flex-col justify-end">
-          <PrizeWheel items={contenders} winnerId={current.project.id} landing={phase === 'landing'} onLanded={reveal} />
+          <PrizeWheel items={contenders} winnerId={current.project.id} landing={phase === 'landing'} onLanded={reveal} onTick={playTick} />
           <p className="code text-[15px] md:text-xl mt-8">
             <span className={current.general ? 'bg-udem-yellow text-black px-2 py-1' : 'text-udem-yellow'}>
               {current.label}
@@ -215,30 +236,31 @@ function Stage() {
           </p>
         </div>
       ) : (
-        <div key={idx} className="ceremony-reveal flex-1 grid md:grid-cols-12 gap-x-10 gap-y-8 items-end mt-8">
+        <div key={idx} className={`relative z-10 flex-1 grid md:grid-cols-12 gap-x-10 gap-y-8 items-end mt-8 ${gold ? 'text-black' : ''}`}>
           <div className={`md:order-1 order-2 ${current.project.coverUrl ? 'md:col-span-7' : 'md:col-span-12'}`}>
-            <p className="code text-[15px] md:text-xl">
-              <span className={current.general ? 'bg-udem-yellow text-black px-2 py-1' : 'text-udem-yellow'}>
+            <p className="ceremony-fade code text-[15px] md:text-xl" style={{ '--d': '520ms' } as React.CSSProperties}>
+              <span className={gold ? 'bg-black text-udem-yellow px-2 py-1' : 'text-udem-yellow'}>
                 {current.label}
               </span>
-              <span className="text-white/70 ml-4">{current.sublabel}</span>
+              <span className={`${soft} ml-4`}>{current.sublabel}</span>
             </p>
-            <h2
-              className={`cond mt-6 -ml-[0.015em] break-words ${current.general ? 'text-udem-yellow' : 'text-white'}`}
-              style={{ fontSize: 'clamp(3.5rem, 11vw, 12rem)' }}
-            >
-              {current.project.projectName.split(':')[0].trim()}
-            </h2>
-            <p className="text-xl md:text-3xl font-bold leading-snug mt-6 max-w-[34ch]">{current.project.teamName}</p>
+            <div className="ceremony-mask mt-4">
+              <h2 className="cond -ml-[0.015em] break-words" style={{ fontSize: 'clamp(3.5rem, 11vw, 12rem)' }}>
+                {current.project.projectName.split(':')[0].trim()}
+              </h2>
+            </div>
+            <div className="ceremony-mask mt-4" style={{ '--d': '700ms' } as React.CSSProperties}>
+              <p className="text-xl md:text-3xl font-bold leading-snug max-w-[34ch]">{current.project.teamName}</p>
+            </div>
             {!rehearsal && (
-              <p className="code text-[13px] md:text-[15px] text-white/70 mt-6 tabular-nums">
+              <p className={`ceremony-fade code text-[13px] md:text-[15px] ${soft} mt-6 tabular-nums`} style={{ '--d': '1100ms' } as React.CSSProperties}>
                 {current.votes} {current.votes === 1 ? 'voto' : 'votos'}
               </p>
             )}
           </div>
           {/* Sin imagen no se repite el nombre en una carátula: el texto ocupa todo el ancho. */}
           {current.project.coverUrl && (
-            <div className="md:col-span-5 md:order-2 order-1 aspect-[4/3] overflow-hidden bg-white/5">
+            <div className="ceremony-image md:col-span-5 md:order-2 order-1 aspect-[4/3] overflow-hidden">
               <img src={current.project.coverUrl} alt="" className="w-full h-full object-cover" />
             </div>
           )}

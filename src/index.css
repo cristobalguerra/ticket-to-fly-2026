@@ -269,8 +269,82 @@ input:focus-visible, textarea:focus-visible, select:focus-visible {
   to { opacity: 1; transform: translateY(0); }
 }
 
+/* Revelación del ganador: una cortina amarilla cruza la pantalla y, detrás,
+   el nombre sube desde una máscara y la imagen se descubre de abajo arriba.
+   Todo espera 450 ms, que es cuando la cortina ya tapó la pantalla. */
+.ceremony-wipe,
+.ceremony-flood {
+  position: absolute;
+  inset: 0;
+  background: var(--color-udem-yellow);
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.ceremony-wipe {
+  z-index: 30;
+  animation: ceremonyWipe 980ms cubic-bezier(0.77, 0, 0.18, 1) both;
+}
+/* Premio de la Escuela: la cortina no se retira, la pantalla queda amarilla. */
+.ceremony-flood {
+  z-index: 0;
+  animation: ceremonyFlood 520ms cubic-bezier(0.77, 0, 0.18, 1) both;
+}
+@keyframes ceremonyWipe {
+  0% { transform: scaleX(0); transform-origin: left; }
+  45% { transform: scaleX(1); transform-origin: left; }
+  55% { transform: scaleX(1); transform-origin: right; }
+  100% { transform: scaleX(0); transform-origin: right; }
+}
+@keyframes ceremonyFlood {
+  to { transform: scaleX(1); }
+}
+.ceremony-mask {
+  overflow: hidden;
+  /* Aire para acentos y descendentes, que la máscara no debe cortar. */
+  padding-block: 0.25rem;
+}
+.ceremony-mask > * {
+  animation: ceremonyRise 1100ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--d, 480ms);
+}
+@keyframes ceremonyRise {
+  from { transform: translateY(112%); }
+  to { transform: translateY(0); }
+}
+.ceremony-fade {
+  animation: ceremonyFade 700ms var(--ease-out-strong) both;
+  animation-delay: var(--d, 480ms);
+}
+@keyframes ceremonyFade {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ceremony-image {
+  animation: ceremonyImage 1300ms cubic-bezier(0.16, 1, 0.3, 1) 560ms both;
+}
+.ceremony-image img {
+  animation: ceremonyImageZoom 1900ms cubic-bezier(0.16, 1, 0.3, 1) 560ms both;
+}
+@keyframes ceremonyImage {
+  from { clip-path: inset(100% 0 0 0); }
+  to { clip-path: inset(0 0 0 0); }
+}
+@keyframes ceremonyImageZoom {
+  from { transform: scale(1.18); }
+  to { transform: scale(1); }
+}
+
 /* ── Reduced motion ── */
 @media (prefers-reduced-motion: reduce) {
+  .ceremony-wipe { display: none; }
+  .ceremony-flood { animation: none !important; transform: none; }
+  .ceremony-mask > *,
+  .ceremony-fade,
+  .ceremony-image,
+  .ceremony-image img {
+    animation: none !important;
+  }
   .flight-path,
   .flight-plane {
     animation: none !important;
