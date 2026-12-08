@@ -39,7 +39,7 @@ function buildCards(items: Project[], winnerId: string): Project[] {
 }
 
 // El alto de la pantalla también limita: debajo van el texto y los logotipos.
-const cardWidth = () => Math.min(window.innerWidth * 0.3, window.innerHeight * 0.36, 440)
+const cardWidth = () => Math.min(window.innerWidth * 0.3, window.innerHeight * 0.3, 440)
 
 export default function PrizeWheel({ items, winnerId, landing, onLanded, onTick }: Props) {
   const cards = useMemo(() => buildCards(items, winnerId), [items, winnerId])

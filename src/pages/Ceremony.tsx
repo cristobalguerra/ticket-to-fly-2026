@@ -236,9 +236,15 @@ function Stage() {
             </span>
             <span className="text-white/70 ml-4">{current.sublabel}</span>
           </p>
-          <p className="cond mt-4 -ml-[0.015em]" style={{ fontSize: 'clamp(2.5rem, 7vw, 7rem)' }}>
-            {phase === 'landing' ? 'Y el ganador es…' : `${contenders.length} ${contenders.length === 1 ? 'proyecto' : 'proyectos'}`}
-          </p>
+          {/* La lista y el «Y el ganador es…» ocupan la misma celda: al frenar la rueda no brinca nada. */}
+          <div className="grid mt-5">
+            <Contenders projects={contenders} hidden={phase === 'landing'} />
+            {phase === 'landing' && (
+              <p className="ceremony-fade cond -ml-[0.015em] col-start-1 row-start-1 self-end" style={{ fontSize: 'clamp(2.5rem, 7vw, 7rem)', '--d': '0ms' } as React.CSSProperties}>
+                Y el ganador es…
+              </p>
+            )}
+          </div>
         </div>
       ) : (
         <div key={idx} className={`relative z-10 flex-1 grid md:grid-cols-12 gap-x-10 gap-y-8 items-end mt-8 ${gold ? 'text-black ceremony-gold' : ''}`}>
@@ -278,10 +284,29 @@ function Stage() {
       <img
         src={import.meta.env.BASE_URL + 'logos-ead.svg'}
         alt="Escuela de Arte y Diseño · Centro Roberto Garza Sada · UDEM"
-        className="relative z-10 h-28 md:h-40 w-auto max-w-full self-end mt-8 md:mt-10"
+        className="relative z-10 h-28 md:h-[min(10rem,18vh)] w-auto max-w-full self-end mt-6"
         style={{ filter: gold ? 'brightness(0)' : undefined, transition: 'filter 200ms linear 430ms' }}
       />
     </div>
+  )
+}
+
+// Todos los proyectos que compiten por el premio, en columnas. Entre más
+// son, más columnas y letra más chica, para que siempre quepan en pantalla.
+function Contenders({ projects, hidden }: { projects: Project[]; hidden: boolean }) {
+  const names = projects.map((p) => p.projectName.split(':')[0].trim()).sort((a, b) => a.localeCompare(b, 'es'))
+  const n = names.length
+  const cols = n <= 4 ? 1 : n <= 10 ? 2 : n <= 28 ? 4 : 7
+  const size = n <= 10 ? 'text-xl md:text-3xl' : n <= 28 ? 'text-sm md:text-lg' : 'text-[11px] md:text-[13px]'
+  return (
+    <ol
+      className={`col-start-1 row-start-1 grid gap-x-8 font-bold ${n <= 28 ? 'leading-snug' : 'leading-tight'} ${size} ${hidden ? 'invisible' : ''}`}
+      style={{ gridAutoFlow: 'column', gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))`, gridTemplateRows: `repeat(${Math.ceil(n / cols)}, auto)` }}
+    >
+      {names.map((name, i) => (
+        <li key={i} className="truncate">{name}</li>
+      ))}
+    </ol>
   )
 }
 
