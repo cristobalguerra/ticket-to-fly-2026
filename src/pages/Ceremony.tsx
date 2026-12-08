@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { CAREERS, type Project } from '../types'
+import { CAREERS, inCareer, type Career, type Project } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
 import { countedVotes, getVotes, tallyVotes } from '../lib/votes'
@@ -96,7 +96,7 @@ function Stage() {
   function startRehearsal() {
     const sample: WinnerInfo[] = []
     for (const c of CAREERS) {
-      const project = projects.find((p) => p.career === c.key)
+      const project = projects.find((p) => inCareer(p, c.key))
       if (project) sample.push({ project, votes: 0, label: c.key, sublabel: c.name, general: false })
     }
     if (sample.length > 0) {
@@ -158,7 +158,7 @@ function Stage() {
 
   const current = !ended && idx >= 0 && winners ? winners[idx] : null
   // Compiten los proyectos de la carrera; por el premio general, todos.
-  const contenders = current ? (current.general ? projects : projects.filter((p) => p.career === current.label)) : []
+  const contenders = current ? (current.general ? projects : projects.filter((p) => inCareer(p, current.label as Career))) : []
   // El premio de la Escuela se revela con la pantalla entera en amarillo.
   const gold = phase === 'reveal' && !!current?.general
   const soft = gold ? 'text-black/70' : 'text-white/70'

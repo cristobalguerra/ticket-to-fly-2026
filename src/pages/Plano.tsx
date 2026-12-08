@@ -6,7 +6,7 @@ import {
   AXIS_BOTTOM, AXIS_TOP, COLS, CORE, LANDING, ROWS, STAIRS, slotIds, slots, slotsOf, tables, type Slot,
 } from '../lib/floor'
 import { getProjects, setProjectSlot } from '../lib/projects'
-import { CAREERS, type Career, type Project } from '../types'
+import { CAREERS, careerLabel, type Career, type Project } from '../types'
 import Layout from '../components/Layout'
 
 const LABEL = 'code text-[13px] md:text-sm text-udem-black/70'
@@ -290,7 +290,7 @@ function ProjectSheet({ slot, project, onClose, onRemove }: { slot: Slot; projec
         <div className="p-5 md:p-7 flex flex-col">
           <p className="code text-[13px] flex items-center gap-3">
             <span className="bg-udem-black text-udem-yellow px-2 py-1">{slot.career} {slot.n}</span>
-            <span className="text-udem-black/60">{NAME[slot.career]}</span>
+            <span className="text-udem-black/60">{project.withCareer ? careerLabel(project) : NAME[slot.career]}</span>
           </p>
           <h2 className="text-2xl md:text-[28px] font-black leading-[1.05] mt-5">{project.projectName}</h2>
           <p className="text-[15px] text-udem-black/70 mt-3">{project.teamName}</p>

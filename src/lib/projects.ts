@@ -2,7 +2,7 @@ import {
   collection, addDoc, getDocs, deleteDoc, doc, query, orderBy, where, serverTimestamp, updateDoc,
 } from 'firebase/firestore'
 import { db } from '../firebase'
-import type { Project, Career } from '../types'
+import { inCareer, type Project, type Career } from '../types'
 import { CURRENT, type Edition } from './editions'
 
 const col = collection(db, 'projects')
@@ -57,6 +57,7 @@ export async function addProject(
 
   const docRef = await addDoc(col, {
     career: data.career,
+    withCareer: data.withCareer ?? null,
     projectName: data.projectName,
     teamName: data.teamName,
     description: data.description,
@@ -95,12 +96,12 @@ export async function getProjectsByCareer(career: Career, edition: Edition = CUR
     promise.catch(() => { byCareerCache = null })
     byCareerCache = { key: edition.key, at: Date.now(), promise }
   }
-  return (await byCareerCache.promise).filter((p) => p.career === career)
+  return (await byCareerCache.promise).filter((p) => inCareer(p, career))
 }
 
 export async function updateProject(
   id: string,
-  data: Partial<Pick<Project, 'career' | 'projectName' | 'teamName' | 'description' | 'slotId' | 'editors'>>,
+  data: Partial<Pick<Project, 'career' | 'withCareer' | 'projectName' | 'teamName' | 'description' | 'slotId' | 'editors'>>,
   imageFile?: File,
 ) {
   const updates: Record<string, unknown> = { ...data }

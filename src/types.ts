@@ -13,6 +13,8 @@ export const CAREERS: { key: Career; name: string }[] = [
 export interface Project {
   id: string
   career: Career
+  /** Segunda carrera de un proyecto multidisciplinario: concursa y se vota en las dos. Su lugar en el piso va con `career`. */
+  withCareer?: Career | null
   projectName: string
   teamName: string
   description: string
@@ -21,6 +23,16 @@ export interface Project {
   /** Correos @udem.edu que pueden editar el proyecto (además de administración). */
   editors?: string[]
   createdAt: Date
+}
+
+/** "LDG" o, si es multidisciplinario, "LDG + LDM". */
+export function careerLabel(p: Pick<Project, 'career' | 'withCareer'>): string {
+  return p.withCareer && p.withCareer !== p.career ? `${p.career} + ${p.withCareer}` : p.career
+}
+
+/** El proyecto concursa en esa carrera, sea la principal o la segunda. */
+export function inCareer(p: Pick<Project, 'career' | 'withCareer'>, career: Career): boolean {
+  return p.career === career || p.withCareer === career
 }
 
 export interface Vote {

@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'react-router-dom'
-import { CAREERS, type Career, type Project, type Vote } from '../types'
+import { CAREERS, inCareer, type Career, type Project, type Vote } from '../types'
 import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
 import { countedVotes, getVotes, onVotesChange, resetAllVotes, deleteVotes, tallyVotes } from '../lib/votes'
@@ -199,7 +199,7 @@ function Dashboard() {
       label: c.key as string,
       name: c.name,
       rows: projects
-        .filter((p) => p.career === c.key)
+        .filter((p) => inCareer(p, c.key))
         .map((p) => ({
           id: p.id,
           count: careerTallies[c.key]?.[p.id] ?? 0,

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react'
-import { CAREERS, type Career, type Project } from '../types'
+import { CAREERS, careerLabel, type Career, type Project } from '../types'
 import { addProject, getProjects, deleteProject, updateProject, parseEditors, canEdit } from '../lib/projects'
 import Layout from '../components/Layout'
 import AuthGate from '../components/AuthGate'
@@ -20,6 +20,7 @@ export default function Upload() {
   const email = (user?.email ?? '').toLowerCase()
   const [editors, setEditors] = useState('')
   const [career, setCareer] = useState<Career>('LDG')
+  const [withCareer, setWithCareer] = useState<Career | ''>('')
   const [projectName, setProjectName] = useState('')
   const [teamName, setTeamName] = useState('')
   const [description, setDescription] = useState('')
@@ -68,6 +69,7 @@ export default function Upload() {
   function startEditing(p: Project) {
     setEditingId(p.id)
     setCareer(p.career)
+    setWithCareer(p.withCareer ?? '')
     setProjectName(p.projectName)
     setTeamName(p.teamName)
     setDescription(p.description)
@@ -81,6 +83,7 @@ export default function Upload() {
   function cancelEditing() {
     setEditingId(null)
     setCareer('LDG')
+    setWithCareer('')
     setProjectName('')
     setTeamName('')
     setDescription('')
@@ -101,6 +104,7 @@ export default function Upload() {
       if (editingId) {
         await updateProject(editingId, {
           career,
+          withCareer: withCareer && withCareer !== career ? withCareer : null,
           projectName: projectName.trim(),
           teamName: teamName.trim(),
           description: description.trim(),
@@ -112,6 +116,7 @@ export default function Upload() {
       } else {
         await addProject({
           career,
+          withCareer: withCareer && withCareer !== career ? withCareer : null,
           projectName: projectName.trim(),
           teamName: teamName.trim(),
           description: description.trim(),
@@ -186,7 +191,7 @@ export default function Upload() {
                       {p.coverUrl && <img src={p.coverUrl} alt="" className="w-14 h-14 object-cover shrink-0" />}
                       <div className="flex-1 min-w-[12rem]">
                         <p className="code text-[13px] text-udem-black/70">
-                          {p.career}
+                          {careerLabel(p)}
                           {!p.coverUrl && <span className="ml-3">Sin imagen</span>}
                           {!p.description && <span className="ml-3">Sin descripción</span>}
                         </p>
@@ -232,6 +237,21 @@ export default function Upload() {
                 style={inputStyle}
               >
                 {CAREERS.map((c) => (
+                  <option key={c.key} value={c.key}>{c.key} — {c.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="stagger-in" data-i="0">
+              <label className="block text-sm font-semibold mb-1">Segunda carrera (solo si es multidisciplinario)</label>
+              <select
+                value={withCareer}
+                onChange={(e) => setWithCareer(e.target.value as Career | '')}
+                className={inputBase}
+                style={inputStyle}
+              >
+                <option value="">Ninguna</option>
+                {CAREERS.filter((c) => c.key !== career).map((c) => (
                   <option key={c.key} value={c.key}>{c.key} — {c.name}</option>
                 ))}
               </select>

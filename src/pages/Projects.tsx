@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { CAREERS, type Career, type Project } from '../types'
+import { CAREERS, careerLabel, inCareer, type Career, type Project } from '../types'
 import { getProjects, canEdit } from '../lib/projects'
 import { useSession } from '../lib/auth'
 import { ARCHIVED, CURRENT, getEdition, type Edition } from '../lib/editions'
@@ -45,13 +45,13 @@ function ProjectsView({ edition, archived = false }: { edition: Edition; archive
   }, [edition])
 
   const filtered = useMemo(
-    () => (filter === 'all' ? projects : projects.filter((p) => p.career === filter)),
+    () => (filter === 'all' ? projects : projects.filter((p) => inCareer(p, filter))),
     [projects, filter],
   )
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: projects.length }
-    CAREERS.forEach((cr) => { c[cr.key] = projects.filter((p) => p.career === cr.key).length })
+    CAREERS.forEach((cr) => { c[cr.key] = projects.filter((p) => inCareer(p, cr.key)).length })
     return c
   }, [projects])
 
@@ -162,7 +162,7 @@ function FilterButton({
 function Meta({ project }: { project: Project }) {
   return (
     <p className="code text-[13px] md:text-sm text-udem-black/60 flex gap-3">
-      <span>{project.career}</span>
+      <span>{careerLabel(project)}</span>
     </p>
   )
 }

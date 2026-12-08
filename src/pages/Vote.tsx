@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { CAREERS, type Career, type Project } from '../types'
+import { CAREERS, inCareer, type Career, type Project } from '../types'
 import { getProjects } from '../lib/projects'
 import { useSession, signOut } from '../lib/auth'
 import { SignInPanel } from '../components/AuthGate'
@@ -66,7 +66,8 @@ export default function Vote() {
       // Solo se vota en las carreras que tienen proyectos en esta edición.
       const all = await getProjects()
       const grouped: Record<string, Project[]> = {}
-      all.forEach((p) => { (grouped[p.career] ||= []).push(p) })
+      // Un proyecto multidisciplinario aparece en la boleta de sus dos carreras.
+      CAREERS.forEach((c) => { grouped[c.key] = all.filter((p) => inCareer(p, c.key)) })
       const active = CAREERS.filter((c) => grouped[c.key]?.length)
       if (active.length === 0) { setError('Todavía no hay proyectos para votar.'); return }
       setCareerProjects(grouped)
