@@ -122,10 +122,19 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
-    // Cada quien puede comprobar si su propio correo es administrador.
+    // Administración: cada quien puede comprobar si su propio correo lo es.
+    // Quien ya es administrador ve la lista, da de alta a otras cuentas
+    // @udem.edu y las quita desde /admin; nadie puede quitarse a sí mismo,
+    // así siempre queda al menos una cuenta con acceso.
     match /admins/{email} {
-      allow get: if signedIn() && request.auth.token.email.lower() == email;
-      allow list, write: if false; // se dan de alta desde la consola
+      allow get: if signedIn() && myEmail() == email;
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && email.matches('^[^@]+@udem[.]edu$')
+        && request.resource.data.email == email
+        && request.resource.data.addedBy == myEmail();
+      allow delete: if isAdmin() && email != myEmail();
+      allow update: if false;
     }
   }
 }

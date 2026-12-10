@@ -104,6 +104,21 @@ export function removeDirector(email: string) {
   return deleteDoc(doc(db, 'directors', normalizeEmail(email)))
 }
 
+// Administración: acceso completo a Admin y En vivo. id = correo en minúsculas.
+export async function getAdmins(): Promise<string[]> {
+  const snap = await getDocs(collection(db, 'admins'))
+  return snap.docs.map((d) => d.id).sort((a, b) => a.localeCompare(b))
+}
+
+export function addAdmin(email: string, addedBy: string) {
+  const id = normalizeEmail(email)
+  return setDoc(doc(db, 'admins', id), { email: id, addedBy: normalizeEmail(addedBy), addedAt: serverTimestamp() })
+}
+
+export function removeAdmin(email: string) {
+  return deleteDoc(doc(db, 'admins', normalizeEmail(email)))
+}
+
 function voterRef(uid: string, edition: Edition = CURRENT) {
   return doc(db, 'voters', `${edition.key}_${uid}`)
 }

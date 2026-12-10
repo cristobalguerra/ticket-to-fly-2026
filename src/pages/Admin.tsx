@@ -5,7 +5,7 @@ import { getProjects } from '../lib/projects'
 import { CURRENT } from '../lib/editions'
 import { countedVotes, getVotes, onVotesChange, resetAllVotes, deleteVotes, tallyVotes } from '../lib/votes'
 import {
-  addDirector, approveFaculty, getDirectors, getFaculty, normalizeEmail, parseEmails, removeDirector, revokeFaculty, setDirectorCareers,
+  addAdmin, addDirector, approveFaculty, getAdmins, getDirectors, getFaculty, normalizeEmail, parseEmails, removeAdmin, removeDirector, revokeFaculty, setDirectorCareers,
   type Director, type Faculty,
 } from '../lib/faculty'
 import { useSession } from '../lib/auth'
@@ -363,6 +363,8 @@ function Dashboard() {
               </form>
             </Row>
 
+            <Admins me={normalizeEmail(me)} />
+
             <Row label="Borrar votos">
               <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
                 Elimina todos los votos de {CURRENT.label}. Los de ediciones anteriores no se tocan. No se puede deshacer.
@@ -380,6 +382,97 @@ function Dashboard() {
         )}
       </div>
     </Layout>
+  )
+}
+
+// Quién entra a Admin y a En vivo. Va aparte del resto del tablero: si las
+// reglas de la base todavía no dejan leer la lista, lo demás sigue funcionando.
+function Admins({ me }: { me: string }) {
+  const [admins, setAdmins] = useState<string[] | null>(null)
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(async () => {
+    try {
+      setAdmins(await getAdmins())
+      setError('')
+    } catch (err) {
+      console.error(err)
+      setError('No se pudo leer la lista. Falta publicar la regla nueva de «admins» en Firestore.')
+    }
+  }, [])
+  useEffect(() => { load() }, [load])
+
+  async function change(work: () => Promise<unknown>) {
+    setBusy(true)
+    try {
+      await work()
+      await load()
+    } catch (err) {
+      console.error(err)
+      setError('No se pudo guardar el cambio. Comprueba que la regla nueva de «admins» esté publicada.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function handleAdd(e: React.FormEvent) {
+    e.preventDefault()
+    const { valid } = parseEmails(email)
+    if (valid.length === 0) { setError('Escribe un correo @udem.edu válido.'); return }
+    if (!confirm(`¿Dar acceso completo de administración a ${valid.join(', ')}?`)) return
+    change(async () => {
+      for (const a of valid) await addAdmin(a, me)
+      setEmail('')
+    })
+  }
+
+  function handleRemove(target: string) {
+    if (!confirm(`¿Quitar a ${target} de administración?`)) return
+    change(() => removeAdmin(target))
+  }
+
+  return (
+    <Row label="Administración" note={admins ? `${admins.length} ${admins.length === 1 ? 'cuenta' : 'cuentas'}` : undefined}>
+      <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
+        Estas cuentas entran a Admin y a <Link to="/en-vivo" className="underline underline-offset-4">En vivo</Link>: ven
+        los resultados, abren y cierran la votación, anulan y borran votos.
+      </p>
+      {admins && admins.length > 0 && (
+        <ul className="max-w-4xl space-y-1 mt-5">
+          {admins.map((a) => (
+            <li key={a} className="bg-white flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+              <span className="code text-[13px] text-udem-black/70 normal-case">{a}</span>
+              {a === me ? (
+                <span className="code text-[13px] ml-auto text-udem-black/50">Tu cuenta</span>
+              ) : (
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => handleRemove(a)}
+                  className="code text-[13px] ml-auto underline underline-offset-4 hover:text-red-700 focus-visible:text-red-700 outline-none disabled:opacity-50"
+                >
+                  Quitar
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form onSubmit={handleAdd} className="flex flex-wrap gap-2 mt-5">
+        <input
+          type="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          placeholder="nombre.apellido@udem.edu"
+          aria-label="Correo de la cuenta administradora"
+          className="code normal-case text-[13px] w-full max-w-sm p-3 bg-white border-2 border-udem-black/20 focus:border-udem-black outline-none"
+        />
+        <button type="submit" disabled={busy || !email.trim()} className={ACTION} style={ACTION_STYLE}>→ Agregar</button>
+      </form>
+      <p aria-live="polite" className="text-sm text-red-700 mt-3 min-h-5">{error}</p>
+    </Row>
   )
 }
 
