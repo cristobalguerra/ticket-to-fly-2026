@@ -42,9 +42,9 @@ export default function Plano() {
   const [hover, setHover] = useState<{ id: string; x: number; y: number } | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (fresh = false) => {
     try {
-      setProjects(await getProjects())
+      setProjects(await getProjects(CURRENT, { fresh }))
       setError('')
     } catch (err) {
       console.error(err)
@@ -54,6 +54,8 @@ export default function Plano() {
     }
   }, [])
   useEffect(() => { load() }, [load])
+  // Quien acomoda proyectos necesita ver los lugares al momento, no la copia local.
+  useEffect(() => { if (session.director) load(true) }, [session.director, load])
 
   const careers = useMemo(() => (PREVIEW ? [PREVIEW] : session.careers), [session.careers])
   const mine = useMemo(() => WITH_SLOTS.filter((c) => careers.includes(c.key)), [careers])
@@ -85,7 +87,7 @@ export default function Plano() {
     } catch (err) {
       console.error(err)
       setError('No se pudo guardar el lugar. Comprueba que tu cuenta tenga permiso sobre esa carrera.')
-      await load()
+      await load(true)
     } finally {
       setBusy(false)
     }

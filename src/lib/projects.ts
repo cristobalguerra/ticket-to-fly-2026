@@ -4,6 +4,7 @@ import {
 import { db } from '../firebase'
 import { inCareer, type Project, type Career } from '../types'
 import { CURRENT, type Edition } from './editions'
+import { clearCached, readCached, writeCached } from './projectCache'
 
 const col = collection(db, 'projects')
 
@@ -68,22 +69,43 @@ export async function addProject(
     createdAt: serverTimestamp(),
   })
 
-  byCareerCache = null
+  await invalidate()
   return docRef.id
+}
+
+// Cuánto dura la copia local. La edición en curso cambia mientras se suben
+// proyectos; las anteriores ya no cambian.
+const TTL_CURRENT = 10 * 60_000
+const TTL_ARCHIVED = 24 * 60 * 60_000
+
+/** Tras cualquier cambio a un proyecto: la siguiente lectura va a la red. */
+function invalidate() {
+  byCareerCache = null
+  return clearCached()
 }
 
 // Los proyectos de cada edición se separan por fecha de creación, sin migrar
 // ni modificar documentos de semestres anteriores.
-export async function getProjects(edition: Edition = CURRENT): Promise<Project[]> {
+//
+// Por defecto sirve la copia local si es reciente. `fresh` obliga a leer de
+// la red: lo usan las pantallas donde se administra o se edita.
+export async function getProjects(edition: Edition = CURRENT, { fresh = false } = {}): Promise<Project[]> {
+  if (!fresh) {
+    const cached = await readCached(edition.key, edition.to ? TTL_ARCHIVED : TTL_CURRENT)
+    if (cached) return cached
+  }
+
   const bounds = [where('createdAt', '>=', edition.from)]
   if (edition.to) bounds.push(where('createdAt', '<', edition.to))
 
   const snap = await getDocs(query(col, ...bounds, orderBy('createdAt', 'asc')))
-  return snap.docs.map((d) => ({
+  const projects = snap.docs.map((d) => ({
     id: d.id,
     ...d.data(),
     createdAt: d.data().createdAt?.toDate?.() ?? new Date(),
   })) as Project[]
+  await writeCached(edition.key, projects)
+  return projects
 }
 
 // La votación pide los proyectos carrera por carrera; se descarga la edición
@@ -109,16 +131,16 @@ export async function updateProject(
     updates.coverUrl = await resizeImage(imageFile)
   }
   await updateDoc(doc(db, 'projects', id), updates)
-  byCareerCache = null
+  await invalidate()
 }
 
 export async function deleteProject(id: string) {
   await deleteDoc(doc(db, 'projects', id))
-  byCareerCache = null
+  await invalidate()
 }
 
 /** Asigna o libera (null) el lugar del proyecto en el plano. */
 export async function setProjectSlot(id: string, slotId: string | null) {
   await updateDoc(doc(db, 'projects', id), { slotId })
-  byCareerCache = null
+  await invalidate()
 }

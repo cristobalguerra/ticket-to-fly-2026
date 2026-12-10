@@ -57,7 +57,7 @@ function Stage() {
 
   useEffect(() => {
     let alive = true
-    Promise.allSettled([getProjects(), getVotes(), getFaculty()]).then(([p, v, f]) => {
+    Promise.allSettled([getProjects(CURRENT, { fresh: true }), getVotes(), getFaculty()]).then(([p, v, f]) => {
       if (!alive) return
       const projects = p.status === 'fulfilled' ? p.value : []
       setProjects(projects)

@@ -47,7 +47,7 @@ export default function Upload() {
   }, [editParam, projects, email, admin])
 
   async function loadProjects() {
-    const p = await getProjects()
+    const p = await getProjects(undefined, { fresh: true })
     setProjects(p)
   }
 

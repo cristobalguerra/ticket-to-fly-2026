@@ -32,7 +32,7 @@ const LOAD_ERROR = 'No se pudieron cargar los votos. Comprueba que tu cuenta sea
 // Proyectos y votos se piden por separado: si los votos fallan, los
 // proyectos se muestran igual.
 async function fetchAll() {
-  const [p, v, f, d] = await Promise.allSettled([getProjects(), getVotes(), getFaculty(), getDirectors()])
+  const [p, v, f, d] = await Promise.allSettled([getProjects(CURRENT, { fresh: true }), getVotes(), getFaculty(), getDirectors()])
   for (const r of [p, v, f, d]) if (r.status === 'rejected') console.error(r.reason)
   return {
     projects: p.status === 'fulfilled' ? p.value : [],
