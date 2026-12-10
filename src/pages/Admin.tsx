@@ -234,6 +234,7 @@ function Dashboard() {
           <button type="button" onClick={toggleVoting} disabled={votingOpen === null} className={ACTION} style={ACTION_STYLE}>
             → {votingOpen ? 'Cerrar votación' : 'Abrir votación'}
           </button>
+          <Link to="/en-vivo" className={ACTION} style={ACTION_STYLE}>→ En vivo</Link>
           <Link to="/docentes" className={ACTION} style={ACTION_STYLE}>→ Docentes</Link>
           <Link to="/ceremony" className={ACTION} style={ACTION_STYLE}>→ Ceremonia</Link>
           <Link to="/upload" className={ACTION} style={ACTION_STYLE}>→ Editar proyectos</Link>

@@ -4,6 +4,7 @@ import Vote from './pages/Vote'
 import Upload from './pages/Upload'
 import Admin from './pages/Admin'
 import Ceremony from './pages/Ceremony'
+import Live from './pages/Live'
 import Info from './pages/Info'
 import Faculty from './pages/Faculty'
 import Plano from './pages/Plano'
@@ -19,6 +20,7 @@ export default function App() {
         <Route path="/admin" element={<Admin />} />
         <Route path="/docentes" element={<Faculty />} />
         <Route path="/ceremony" element={<Ceremony />} />
+        <Route path="/en-vivo" element={<Live />} />
         <Route path="/info" element={<Info />} />
         <Route path="/espacios" element={<Plano />} />
         <Route path="/terminal" element={<Plano />} />

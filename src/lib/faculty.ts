@@ -1,5 +1,5 @@
 import {
-  collection, deleteDoc, doc, getDoc, getDocs, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
+  collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where, writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { DOMAIN } from './auth'
@@ -45,6 +45,11 @@ export function parseEmails(text: string): { valid: string[]; invalid: string[] 
 export async function getFaculty(): Promise<Map<string, Faculty>> {
   const snap = await getDocs(collection(db, 'faculty'))
   return new Map(snap.docs.map((d) => [d.id, { email: d.id, name: d.data().name ?? '', approvedBy: d.data().approvedBy ?? '' }]))
+}
+
+/** Correos confirmados, en vivo: avisa cada vez que se confirma o se quita a alguien. */
+export function onFacultyChange(onFaculty: (emails: Set<string>) => void, onError: (e: Error) => void) {
+  return onSnapshot(collection(db, 'faculty'), (snap) => onFaculty(new Set(snap.docs.map((d) => d.id))), onError)
 }
 
 export async function approveFaculty(people: { email: string; name?: string }[], approvedBy: string) {
