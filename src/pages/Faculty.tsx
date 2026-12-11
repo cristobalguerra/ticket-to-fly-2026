@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useCallback, useEffect, useState } from 'react'
 import { useSession } from '../lib/auth'
 import { CURRENT } from '../lib/editions'
@@ -92,6 +93,11 @@ function Panel() {
         <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch] mt-8">
           Cualquier cuenta @udem.edu puede dejar su voto, pero solo cuenta cuando aquí se confirma que es de un docente.
           Aquí no se ve por quién votó cada persona.
+        </p>
+        <p className="mt-5">
+          <Link to="/en-vivo" className="code text-[13px] md:text-sm bg-udem-black text-white px-5 py-3.5 inline-block hover:bg-udem-yellow hover:text-black focus-visible:bg-udem-yellow focus-visible:text-black outline-none">
+            → En vivo
+          </Link>
         </p>
 
         <p aria-live="polite" className="text-sm text-red-700 mt-4 min-h-5">{error}</p>

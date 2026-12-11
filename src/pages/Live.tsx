@@ -7,13 +7,15 @@ import { onVotesChange } from '../lib/votes'
 import { normalizeEmail, onFacultyChange } from '../lib/faculty'
 import { onVotingStatusChange } from '../lib/settings'
 import AuthGate from '../components/AuthGate'
+import { useSession } from '../lib/auth'
 
-// Tablero para seguir la votación mientras ocurre. Solo administración: las
-// reglas de la base no dejan leer los votos a nadie más.
+// Tablero para seguir la votación mientras ocurre. Lo ven administración y
+// direcciones de programa: las reglas de la base no dejan leer los votos a
+// nadie más.
 
 export default function Live() {
   return (
-    <AuthGate label="En vivo" admin>
+    <AuthGate label="En vivo" director deniedRole="para ver el tablero">
       <Board />
     </AuthGate>
   )
@@ -60,6 +62,7 @@ function demoVotes(projects: Project[]): { votes: Vote[]; faculty: Set<string> }
 const shortName = (name: string) => name.split(':')[0].trim() || name
 
 function Board() {
+  const { admin } = useSession()
   const [projects, setProjects] = useState<Project[]>([])
   const [votes, setVotes] = useState<Vote[]>([])
   const [faculty, setFaculty] = useState<Set<string>>(new Set())
@@ -122,8 +125,8 @@ function Board() {
   return (
     <div className="min-h-dvh bg-board text-white px-4 md:px-8 pb-10">
       <header className="h-14 flex items-center gap-4">
-        <Link to="/admin" className="code text-[13px] md:text-[15px] text-white/70 hover:text-udem-yellow focus-visible:text-udem-yellow outline-none">
-          ← Admin
+        <Link to={admin ? '/admin' : '/docentes'} className="code text-[13px] md:text-[15px] text-white/70 hover:text-udem-yellow focus-visible:text-udem-yellow outline-none">
+          ← {admin ? 'Admin' : 'Docentes'}
         </Link>
         <p className="code text-[13px] md:text-[15px] text-white/70 ml-auto">
           <span className={`inline-block size-2 rounded-full mr-2 align-middle ${live ? 'bg-green-500' : 'bg-white/30'}`} aria-hidden />

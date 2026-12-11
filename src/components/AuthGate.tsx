@@ -10,13 +10,15 @@ interface Props {
   admin?: boolean
   /** Exige que la cuenta sea dirección de programa (o administradora). */
   director?: boolean
+  /** Cómo nombrar el permiso que falta, p. ej. «para ver el tablero». */
+  deniedRole?: string
 }
 
 const EASE = 'cubic-bezier(0.23, 1, 0.32, 1)'
 const BUTTON =
   'code text-[13px] md:text-sm bg-udem-black text-white px-5 py-3.5 hover:bg-udem-yellow hover:text-black focus-visible:bg-udem-yellow focus-visible:text-black outline-none disabled:opacity-50'
 
-export default function AuthGate({ children, label, admin = false, director = false }: Props) {
+export default function AuthGate({ children, label, admin = false, director = false, deniedRole }: Props) {
   const session = useSession()
 
   // Solo en desarrollo local: ?nogate permite revisar el diseño sin iniciar
@@ -33,7 +35,7 @@ export default function AuthGate({ children, label, admin = false, director = fa
         {session.loading ? (
           <Loader2 className="w-6 h-6 animate-spin text-udem-black/40 mt-8" />
         ) : session.user ? (
-          <Denied email={session.user.email ?? ''} role={admin ? 'de administración' : 'para confirmar docentes'} />
+          <Denied email={session.user.email ?? ''} role={deniedRole ?? (admin ? 'de administración' : 'para confirmar docentes')} />
         ) : (
           <SignInPanel />
         )}

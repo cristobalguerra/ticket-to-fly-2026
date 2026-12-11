@@ -317,7 +317,8 @@ function Dashboard() {
             <Row label="Direcciones de programa" note={`${directors.length} ${directors.length === 1 ? 'cuenta' : 'cuentas'}`}>
               <p className="text-base md:text-[17px] leading-[1.6] text-udem-black/85 max-w-[62ch]">
                 Estas cuentas pueden entrar a <Link to="/docentes" className="underline underline-offset-4">Docentes</Link> y
-                confirmar quién es docente. No ven los resultados ni por quién votó cada persona. Marca su carrera para que
+                confirmar quién es docente, y ven el tablero <Link to="/en-vivo" className="underline underline-offset-4">En vivo</Link>. No
+                abren ni cierran la votación ni borran votos. Marca su carrera para que
                 acomoden sus proyectos en el <Link to="/espacios" className="underline underline-offset-4">Espacios Piso 6</Link>.
               </p>
               {directors.length > 0 && (

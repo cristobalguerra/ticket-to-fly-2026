@@ -67,10 +67,12 @@ service cloud.firestore {
     }
 
     // Votos: un documento por cuenta y categoría, con id fijo
-    // (edición_uid_categoría), creado una sola vez. Solo administración los
-    // lista o borra; cada quien puede consultar si ya votó.
+    // (edición_uid_categoría), creado una sola vez. Los listan administración
+    // y direcciones de programa (tablero En vivo); solo administración los
+    // borra. Cada quien puede consultar si ya votó.
     match /votes/{voteId} {
-      allow list, delete: if isAdmin();
+      allow list: if isAdmin() || isDirector();
+      allow delete: if isAdmin();
       allow get: if isAdmin()
         || (signedIn() && voteId.matches('.*_' + request.auth.uid + '_.*'));
       allow create: if signedIn() && votingOpen()
