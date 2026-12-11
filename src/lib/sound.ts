@@ -19,7 +19,9 @@ const GRAND_FADE = 6
 const LOOP_END = 146
 const SWAP = 1.6
 
-const LEVEL = { bed: 0.32, build: 0.8, reveal: 1 }
+const LEVEL = { bed: 0.32, build: 0.8, reveal: 1, outro: 0.5 }
+// Despedida: la canción entra desde el principio con un cruce lento.
+const OUTRO_SWAP = 2.5
 const MUFFLED_HZ = 650
 const OPEN_HZ = 19000
 
@@ -34,10 +36,12 @@ type Rig = {
 let rig: Rig | null = null
 let muted = false
 let buffer: AudioBuffer | null = null
-let voice: { src: AudioBufferSourceNode; gain: GainNode; at: number } | null = null
+let voice: { src: AudioBufferSourceNode; gain: GainNode; at: number; whole: boolean } | null = null
 // Segundo de la canción que debería estar sonando; si el archivo aún no
 // cargó, arranca ahí en cuanto esté listo.
 let wantedAt: number | null = null
+// La despedida pide la canción entera, sin el corte del fondo.
+let wantedWhole = false
 
 function impulse(ctx: AudioContext, seconds: number): AudioBuffer {
   const length = Math.ceil(ctx.sampleRate * seconds)
@@ -82,7 +86,7 @@ function setup(): Rig | null {
     fetch(FILE)
       .then((r) => r.arrayBuffer())
       .then((data) => ctx.decodeAudioData(data))
-      .then((decoded) => { buffer = decoded; if (rig && wantedAt !== null) playFrom(rig, wantedAt, SWAP) })
+      .then((decoded) => { buffer = decoded; if (rig && wantedAt !== null) playFrom(rig, wantedAt, SWAP, wantedWhole) })
       .catch(() => { /* sin música: la ceremonia sigue en silencio */ })
     return rig
   } catch {
@@ -98,20 +102,23 @@ function glide(param: AudioParam, value: number, seconds: number, ctx: AudioCont
   else param.linearRampToValueAtTime(value, t + seconds)
 }
 
-/** Deja sonando la canción desde el segundo `at`, cruzando con lo que hubiera. */
-function playFrom(r: Rig, at: number, fade: number) {
+/** Deja sonando la canción desde el segundo `at`, cruzando con lo que hubiera.
+ *  Con `whole` corre entera, de principio a fin, y vuelve a empezar. */
+function playFrom(r: Rig, at: number, fade: number, whole = false) {
   wantedAt = at
-  if (!buffer || voice?.at === at) return
+  wantedWhole = whole
+  if (!buffer || (voice?.at === at && voice.whole === whole)) return
   dropVoice(r, fade)
   const src = r.ctx.createBufferSource()
   const gain = r.ctx.createGain()
   src.buffer = buffer
-  if (at < LOOP_END) { src.loop = true; src.loopEnd = LOOP_END }
+  if (whole) src.loop = true
+  else if (at < LOOP_END) { src.loop = true; src.loopEnd = LOOP_END }
   gain.gain.value = 0
   src.connect(gain).connect(r.filter)
   src.start(0, at)
   glide(gain.gain, 1, fade, r.ctx)
-  voice = { src, gain, at }
+  voice = { src, gain, at, whole }
 }
 
 function dropVoice(r: Rig, fade: number) {
@@ -165,6 +172,17 @@ export function musicReveal(grand: boolean) {
     r.themeGain.gain.setValueAtTime(LEVEL.reveal, t + GRAND_HOLD)
     r.themeGain.gain.linearRampToValueAtTime(0, t + GRAND_HOLD + GRAND_FADE)
   }
+}
+
+/** Despedida: la canción completa desde el principio, limpia y a volumen
+ *  medio, y se queda sonando mientras la pantalla de cierre siga abierta. */
+export function musicOutro() {
+  const r = setup()
+  if (!r) return
+  playFrom(r, 0, OUTRO_SWAP, true)
+  glide(r.filter.frequency, OPEN_HZ, OUTRO_SWAP, r.ctx, 'exp')
+  glide(r.send.gain, 0.08, OUTRO_SWAP, r.ctx)
+  glide(r.themeGain.gain, LEVEL.outro, OUTRO_SWAP, r.ctx)
 }
 
 /** Al salir de la ceremonia. */

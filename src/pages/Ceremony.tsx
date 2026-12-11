@@ -7,7 +7,7 @@ import { getFaculty } from '../lib/faculty'
 import AuthGate from '../components/AuthGate'
 import FlyingPlane from '../components/FlyingPlane'
 import PrizeWheel, { LANDING_MS } from '../components/PrizeWheel'
-import { musicBed, musicBuild, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
+import { musicBed, musicBuild, musicOutro, musicReveal, musicStop, setMuted, unlockSound } from '../lib/sound'
 
 // Modo ceremonia: una pantalla por premio, pensada para proyectarse.
 // Cada premio empieza con el tambor de proyectos girando; el siguiente clic
@@ -128,7 +128,7 @@ function Stage() {
     }
     if (idx >= 0 && phase === 'landing') { reveal(); return }
     if (idx + 1 >= winners.length) {
-      if (phase === 'reveal' && !ended) { musicStop(); setEnded(true) }
+      if (phase === 'reveal' && !ended) { musicOutro(); setEnded(true) }
       return
     }
     musicBed(idx + 1)
