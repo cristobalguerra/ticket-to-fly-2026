@@ -275,11 +275,6 @@ function Stage() {
             <div className="ceremony-mask mt-4" style={{ '--d': '330ms' } as React.CSSProperties}>
               <p className="text-xl md:text-3xl font-bold leading-snug max-w-[34ch]">{current.project.teamName}</p>
             </div>
-            {!rehearsal && (
-              <p className={`ceremony-fade code text-[13px] md:text-[15px] ${soft} mt-6 tabular-nums`} style={{ '--d': '520ms' } as React.CSSProperties}>
-                {current.votes} {current.votes === 1 ? 'voto' : 'votos'}
-              </p>
-            )}
           </div>
           {/* Sin imagen no se repite el nombre en una carátula: el texto ocupa todo el ancho. */}
           {current.project.coverUrl && (
