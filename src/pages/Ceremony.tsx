@@ -37,6 +37,14 @@ export default function Ceremony() {
   )
 }
 
+// Título para la pantalla: sin el subtítulo tras «:» ni tras un guion cuando
+// lo que sigue es una descripción larga («Cata - Ayuda técnica para…» → «Cata»).
+function shortTitle(name: string): string {
+  const head = name.split(':')[0].trim()
+  const [first, ...rest] = head.split(' - ')
+  return rest.join(' - ').length > 20 ? first.trim() : head
+}
+
 function pickWinners(projects: Project[], tally: Record<string, number> | undefined): { project: Project; votes: number } | null {
   const sorted = Object.entries(tally ?? {}).sort((a, b) => b[1] - a[1])
   if (sorted.length === 0) return null
@@ -276,7 +284,7 @@ function Stage() {
             <div className="relative mt-4" style={{ fontSize: 'clamp(3.5rem, 11vw, 12rem)' }}>
               <div className="ceremony-mask">
                 <h2 className="cond -ml-[0.015em] break-words" style={{ fontSize: '1em' }}>
-                  {current.project.projectName.split(':')[0].trim()}
+                  {shortTitle(current.project.projectName)}
                 </h2>
               </div>
               <FlyingPlane className="ceremony-plane" tone={gold ? 'yellow' : 'white'} />
