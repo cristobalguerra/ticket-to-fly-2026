@@ -40,7 +40,7 @@ export default function Ceremony() {
 // Título para la pantalla: sin el subtítulo tras «:» ni tras un guion cuando
 // lo que sigue es una descripción larga («Cata - Ayuda técnica para…» → «Cata»).
 function shortTitle(name: string): string {
-  const head = name.split(':')[0].trim()
+  const head = name.split(':')[0].split(' / ')[0].trim()
   const [first, ...rest] = head.split(' - ')
   return rest.join(' - ').length > 20 ? first.trim() : head
 }
