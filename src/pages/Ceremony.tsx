@@ -74,8 +74,17 @@ function Stage() {
         const w = pickWinners(projects, careerTallies[c.key])
         if (w) result.push({ ...w, label: c.key, sublabel: c.name, general: false })
       }
-      const g = pickWinners(projects, generalTally)
-      if (g) result.push({ ...g, label: 'EAD', sublabel: 'Mejor proyecto de la Escuela', general: true })
+      // Si el primer lugar de la Escuela queda empatado, se premia a todos los
+      // empatados, uno tras otro, al final.
+      const top = Math.max(0, ...Object.values(generalTally))
+      const tied = Object.entries(generalTally)
+        .filter(([, n]) => n === top && top > 0)
+        .map(([id]) => projects.find((x) => x.id === id))
+        .filter((x): x is Project => !!x)
+        .sort((x, y) => y.projectName.localeCompare(x.projectName, 'es'))
+      for (const project of tied) {
+        result.push({ project, votes: top, label: 'EAD', sublabel: 'Mejor proyecto de la Escuela', general: true })
+      }
       setWinners(result)
     })
     return () => { alive = false }
