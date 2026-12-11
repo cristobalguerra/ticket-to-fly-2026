@@ -21,6 +21,8 @@ interface WinnerInfo {
   label: string
   sublabel: string
   general: boolean
+  /** Proyectos que comparten el premio por empate; se muestran en la misma pantalla. */
+  also?: Project[]
 }
 
 // La cortina amarilla tapa la pantalla a los 430 ms: ahí cae el golpe de sonido.
@@ -90,8 +92,8 @@ function Stage() {
         .map(([id]) => projects.find((x) => x.id === id))
         .filter((x): x is Project => !!x)
         .sort((x, y) => y.projectName.localeCompare(x.projectName, 'es'))
-      for (const project of tied) {
-        result.push({ project, votes: top, label: 'EAD', sublabel: 'Mejor proyecto de la Escuela', general: true })
+      if (tied.length > 0) {
+        result.push({ project: tied[0], also: tied.slice(1), votes: top, label: 'EAD', sublabel: 'Mejor proyecto de la Escuela', general: true })
       }
       setWinners(result)
     })
@@ -117,7 +119,7 @@ function Stage() {
       if (project) sample.push({ project, votes: 0, label: c.key, sublabel: c.name, general: false })
     }
     if (sample.length > 0) {
-      sample.push({ ...sample[0], label: 'EAD', sublabel: 'Mejor proyecto de la Escuela', general: true })
+      sample.push({ ...sample[0], also: sample[1] ? [sample[1].project] : undefined, label: 'EAD', sublabel: 'Mejor proyecto de la Escuela', general: true })
     }
     setRehearsal(true)
     setFailed(false)
@@ -270,6 +272,32 @@ function Stage() {
                 Y el ganador es…
               </p>
             )}
+          </div>
+        </div>
+      ) : current.also?.length ? (
+        <div key={idx} className={`relative z-10 flex-1 min-h-0 flex flex-col justify-end mt-6 ${gold ? 'text-black ceremony-gold' : ''}`}>
+          <p className="ceremony-fade code text-[15px] md:text-xl" style={{ '--d': '260ms' } as React.CSSProperties}>
+            <span className={gold ? 'bg-black text-udem-yellow px-2 py-1' : 'text-udem-yellow'}>{current.label}</span>
+            <span className={`${soft} ml-4`}>{current.sublabel}</span>
+          </p>
+          <div className="grid grid-cols-2 gap-x-10 mt-5">
+            {[current.project, ...current.also].slice(0, 2).map((p) => (
+              <div key={p.id} className="min-w-0">
+                {p.coverUrl && (
+                  <div className="ceremony-image h-[30vh] overflow-hidden">
+                    <img src={p.coverUrl} alt="" className="w-full h-full object-cover" />
+                  </div>
+                )}
+                <div className="ceremony-mask mt-4">
+                  <h2 className="cond -ml-[0.015em] break-words" style={{ fontSize: 'clamp(2.25rem, 6vw, 6.5rem)' }}>
+                    {shortTitle(p.projectName)}
+                  </h2>
+                </div>
+                <div className="ceremony-mask mt-2" style={{ '--d': '330ms' } as React.CSSProperties}>
+                  <p className="text-base md:text-2xl font-bold leading-snug">{p.teamName}</p>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       ) : (
